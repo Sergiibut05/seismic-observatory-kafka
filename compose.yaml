@@ -1,7 +1,9 @@
 # Observatorio de actividad sísmica: los cinco servicios del enunciado (apartado 2) y, desde la
-# feature 013, un productor por fuente (USGS, EMSC) y la fusión con PySpark:
+# feature 013, un productor por fuente (USGS, EMSC) y la fusión con PySpark. Jupyter permite
+# explorar PostgreSQL desde notebooks:
 #   producer (USGS) ─► eventos.usgs ┐
 #   producer-emsc   ─► eventos.emsc ├─► fusion (Spark) ─► eventos.live ─► consumer ─► postgres ─► api
+#                                                                                         └─► jupyter
 # Arranque: copiar .env.example a .env, definir POSTGRES_PASSWORD y ejecutar
 # `docker compose up --build -d`. Detalle en el README y en specs/001-esqueleto/.
 #
@@ -84,6 +86,24 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  jupyter:
+    build: ./jupyter
+    image: observatorio-jupyter:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - ./notebooks:/home/jovyan/work
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-observatorio}
+      POSTGRES_USER: ${POSTGRES_USER:-observatorio}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env: copia .env.example a .env y define una contraseña}"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   producer:
     <<: *backend

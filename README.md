@@ -37,7 +37,8 @@ equivalente?**
 
 <p align="center"><img src="docs/img/architecture.svg" alt="Flujo de datos: USGS y EMSC con su productor y su topic, fusión con PySpark, eventos.live, consumidor, PostgreSQL, API, ngrok y panel" width="100%"></p>
 
-Siete servicios en Docker Compose: los cinco del enunciado y, desde la feature 013, un segundo productor y la fusión.
+Ocho servicios en Docker Compose: los cinco del enunciado, un segundo productor y la fusión de la feature 013, y
+Jupyter para explorar PostgreSQL.
 
 ```text
 USGS (feed 24 h) ─► producer      ─► eventos.usgs ┐
@@ -53,6 +54,7 @@ EMSC (FDSN)      ─► producer-emsc ─► eventos.emsc ├─► fusion (PySp
 | `consumer` | Python + aiokafka | Valida, manda a cuarentena lo que no se puede tratar, asigna país por polígono y escribe de forma idempotente |
 | `postgres` | PostgreSQL 17 | Estado actual, historial de versiones, originales, cuarentena, registro de ingesta y estado de la fusión |
 | `api` | FastAPI | Solo lectura. Es lo único que se expone por el túnel |
+| `jupyter` | JupyterLab + psycopg | Notebooks para consultar PostgreSQL; disponible solo en `127.0.0.1:8888` |
 
 El **panel** (Angular + Leaflet + globe.gl) no es un servicio de Compose: se compila y se publica en Netlify, o se
 ejecuta en local con `npm start`.
@@ -102,7 +104,8 @@ Los recuentos y las distribuciones salen del estado actual, nunca de contar mens
 ### Requisitos
 
 - **Docker Desktop** con Compose v2, con los puertos 8000 y 9092 libres en `127.0.0.1`, y unos 2 GB de RAM libres
-  para la fusión (Spark). La primera construcción de su imagen tarda varios minutos.
+  para la fusión (Spark), y el puerto 8888 libre para Jupyter. La primera construcción de la imagen de Spark tarda
+  varios minutos.
 - **Node.js LTS**, para el panel.
 - **Python 3.12+**, solo para descargar el histórico.
 
@@ -119,17 +122,52 @@ $texto = [IO.File]::ReadAllText("$PWD\.env") -replace '(?m)^POSTGRES_PASSWORD=[^
 git check-ignore .env      # debe imprimir ".env"
 ```
 
-### 2. Levantar los cinco servicios
+### 2. Levantar los servicios
 
 ```powershell
 docker compose up --build -d
-docker compose ps                              # los siete en "healthy" en unos 2-3 minutos
+docker compose ps                              # los servicios; Spark puede tardar unos minutos en estar healthy
 Invoke-RestMethod http://127.0.0.1:8000/status # eventos_reales sube tras el primer ciclo (60 s)
 ```
 
 El orden de arranque da igual: cada servicio reintenta con espera creciente hasta que su dependencia responde.
 
-### 3. Abrir el panel
+### 3. Abrir Jupyter y conectar con PostgreSQL
+
+Abre <http://127.0.0.1:8888>. Jupyter genera un token de acceso; puedes obtener el enlace con token en los logs:
+
+```powershell
+docker compose logs jupyter
+```
+
+El notebook [notebooks/conexion_postgres.ipynb](notebooks/conexion_postgres.ipynb) ya incluye una consulta de prueba.
+En modo local, Compose conecta Jupyter con `postgres:5432`; las credenciales se leen de `.env`.
+
+Para usar PostgreSQL en la EC2 bastión, configura el túnel antes de iniciar los servicios en modo AWS:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\scripts\aws-bastion-tunnel.ps1
+docker compose -f compose.yaml -f compose.aws.yaml up --build -d
+docker compose stop postgres   # conserva el volumen local; la EC2 es ahora la base activa
+```
+
+El túnel se ejecuta en un contenedor interno de Compose; el puerto 5432 de EC2 no se publica. El script inicia la
+instancia si está detenida y limita SSH a direcciones IPv4 `/32` listadas en `AWS_BASTION_ALLOWED_CIDRS` más la IP
+pública actual del PC. Configura en `.env` el ID de instancia, grupo de seguridad, esas direcciones, ruta a la clave
+privada y ruta al `known_hosts`. La huella del host debe verificarse contra la salida de consola de EC2 y fijarse
+como `observatorio-bastion` en ese fichero; SSH exige `StrictHostKeyChecking=yes` y falla si cambia la clave del
+servidor. No aceptes una huella obtenida solo con `ssh-keyscan`.
+
+El perfil `local-db` permite volver al PostgreSQL local cuando se use el overlay AWS:
+
+```powershell
+docker compose -f compose.yaml -f compose.aws.yaml --profile local-db up -d postgres
+```
+
+Los notebooks se guardan en `notebooks/` en el anfitrión.
+
+### 4. Abrir el panel
 
 ```powershell
 cd frontend
@@ -329,10 +367,11 @@ Toda la configuración va en `.env`; la plantilla, sin secretos, es [.env.exampl
 | Puerto en el anfitrión | Servicio | Para qué |
 | --- | --- | --- |
 | `127.0.0.1:8000` | `api` | La API (el túnel de ngrok apunta aquí) |
+| `127.0.0.1:8888` | `jupyter` | JupyterLab; requiere el token que aparece en sus logs |
 | `127.0.0.1:9092` | `kafka` | Solo para inspeccionar desde el anfitrión (listener `HOST`) |
 
 PostgreSQL (`5432`) no se publica: solo se llega desde la red de Compose. Dentro de Compose se usan siempre los nombres de
-servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`.
+servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`. Jupyter también está limitado al anfitrión local.
 
 ---
 
@@ -341,8 +380,9 @@ servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`.
 | Síntoma | Qué hacer |
 | --- | --- |
 | `docker compose` falla nombrando `POSTGRES_PASSWORD` | Falta en `.env`: repite el paso 1 de la puesta en marcha |
-| «port is already allocated» | `Get-NetTCPConnection -LocalPort 8000,9092 -State Listen` y detén el proceso que lo usa |
+| «port is already allocated» | `Get-NetTCPConnection -LocalPort 8000,8888,9092 -State Listen` y detén el proceso que lo usa |
 | `error during connect` o Docker no responde | Abre Docker Desktop y espera a que diga «Engine running» |
+| Jupyter pide un token | `docker compose logs jupyter` muestra la URL de acceso con el token |
 | El panel dice «La API no responde» | `docker compose ps`; si `api` está parada, `docker compose start api`. El panel se recupera solo |
 | `eventos_reales` no sube | `docker compose logs producer --since 5m`: sin red, el productor reintenta solo |
 | `npm start` falla en `catalogo:verificar` | `npm run catalogo:copiar` restaura la copia del catálogo |
@@ -353,6 +393,8 @@ servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`.
 
 ```text
 backend/          Productores, consumidor, API y fusión (Python 3.12; la fusión con su propia imagen, Dockerfile.fusion)
+jupyter/          Imagen JupyterLab con psycopg
+notebooks/        Notebooks de análisis (montados en Jupyter)
 db/init/          Esquema SQL idempotente
 frontend/         Panel Angular (Leaflet + globe.gl)
 catalogo/         Países de Natural Earth (1:50m, 242 países) y su manifiesto
@@ -360,7 +402,7 @@ scripts/          Descarga del catálogo y limpieza de sintéticos
 docs/             Memoria, contrato de la API, fuentes y licencias, enunciado e imágenes del README
 specs/NNN-*/      Una carpeta por feature: spec, plan, tareas y evidencias
 data/             Feed y histórico descargados (fuera de Git)
-compose.yaml      Los siete servicios
+compose.yaml      Los ocho servicios
 ```
 
 ---

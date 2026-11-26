@@ -1,0 +1,51 @@
+services:
+  postgres:
+    profiles:
+      - local-db
+
+  jupyter:
+    depends_on: !reset []
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  producer:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  producer-emsc:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  fusion:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  consumer:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  api:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
+  postgres-tunnel:
+    build: ./scripts/aws-tunnel
+    image: observatorio-postgres-tunnel:local
+    restart: unless-stopped
+    command:
+      - ec2-user@${AWS_BASTION_HOST:?Ejecuta scripts/aws-bastion-tunnel.ps1 primero}
+    volumes:
+      - type: bind
+        source: ${AWS_BASTION_KEY_PATH:?Define AWS_BASTION_KEY_PATH en .env}
+        target: /run/ssh/id_key
+        read_only: true
+      - type: bind
+        source: ${AWS_BASTION_KNOWN_HOSTS:?Falta fijar la huella SSH del bastión}
+        target: /run/ssh/known_hosts
+        read_only: true
