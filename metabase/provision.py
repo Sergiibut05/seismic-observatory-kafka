@@ -31,7 +31,7 @@ ROL = "metabase_lectura"
 ESQUEMAS = ["live", "ingesta", "fusion", "historico"]
 COLECCION_RAIZ = "Observatorio sísmico"
 
-AZUL, NARANJA, GRIS, VERDE = "#257de0", "#f47230", "#c2c2c2", "#0aac23"
+AZUL, NARANJA, GRIS = "#257de0", "#f47230", "#c2c2c2"
 
 
 # ── API ─────────────────────────────────────────────────────────────
@@ -166,21 +166,49 @@ def registrar_bd(nombre, detalles):
     else:
         bd = api("POST", "/api/database", {"engine": "postgres", "name": nombre_mb, "details": detalles,
                                            "is_full_sync": True})["id"]
-    api("POST", f"/api/database/{bd}/sync_schema")
+    for intento in range(30):
+        if api("POST", f"/api/database/{bd}/sync_schema", permitir=(400, 422)) is not None:
+            break
+        print(f"  el pooler aún está actualizando el esquema, reintento {intento + 1}/30…", flush=True)
+        time.sleep(10)
+    else:
+        sys.exit(f"No se pudo sincronizar el esquema de '{nombre_mb}'")
     return bd
 
 
+def campos_filtro_evento(bd):
+    for _ in range(30):
+        metadata = api("GET", f"/api/database/{bd}/metadata")
+        tabla = next((t for t in metadata["tables"]
+                      if t.get("schema") == "live" and t["name"] == "evento_actual"), None)
+        if tabla:
+            campos = {c["name"]: c["id"] for c in tabla["fields"]}
+            if {"ocurrencia", "pais_nombre"}.issubset(campos):
+                return campos
+        time.sleep(2)
+    sys.exit("No se pudieron cargar los campos de live.evento_actual en Metabase")
+
+
 # ── Preguntas (SQL nativo) ──────────────────────────────────────────
-# {{dias}} y {{umbral}} son variables enlazadas a los filtros del dashboard.
+# Los filtros opcionales permiten cruzar ventanas temporales con país, fuente y características.
 BASE = """
-WITH corte AS (SELECT max(ocurrencia) AS t FROM live.evento_actual WHERE NOT sintetico),
+WITH corte AS (
+    SELECT max(ocurrencia) AS t
+    FROM live.evento_actual
+    WHERE NOT sintetico [[AND {{fecha}}]]
+),
 ev AS (
-    SELECT e.*,
-           CASE WHEN e.ocurrencia > c.t - make_interval(days => {{dias}}) THEN 'actual'
-                WHEN e.ocurrencia > c.t - make_interval(days => 2 * {{dias}}) THEN 'anterior' END AS periodo,
+    SELECT live.evento_actual.*,
+           CASE WHEN ocurrencia > c.t - make_interval(days => {{dias}}) THEN 'actual'
+                WHEN ocurrencia > c.t - make_interval(days => 2 * {{dias}}) THEN 'anterior' END AS periodo,
            c.t AS corte
-    FROM live.evento_actual e CROSS JOIN corte c
-    WHERE NOT e.sintetico
+    FROM live.evento_actual CROSS JOIN corte c
+    WHERE NOT sintetico
+      [[AND {{fecha}}]]
+      [[AND {{pais}}]]
+      [[AND lower({{fuente}}) = ANY(fuentes)]]
+      [[AND magnitud >= {{magnitud_min}}]]
+      [[AND profundidad <= {{profundidad_max}}]]
 )
 """
 
@@ -200,25 +228,36 @@ PREGUNTAS = {
         nombre="Eventos", display="smartscalar", sql=kpi("count(*)"),
         descripcion="Terremotos distintos en la ventana, frente a la ventana anterior de la misma duración."),
     "mag_max": dict(
-        nombre="Magnitud máxima", display="smartscalar", sql=kpi("round(max(magnitud)::numeric, 1)"),
+        nombre="Mág. máx.", display="smartscalar", sql=kpi("round(max(magnitud)::numeric, 1)"),
         descripcion="Mayor magnitud registrada en la ventana.", decimales=1),
     "fuertes": dict(
-        nombre="Eventos fuertes (M ≥ umbral)", display="smartscalar",
+        nombre="Fuertes", display="smartscalar",
         sql=kpi("count(*) FILTER (WHERE magnitud >= {{umbral}})"),
         descripcion="Eventos con magnitud igual o superior al umbral del filtro."),
     "multifuente": dict(
-        nombre="Cobertura multifuente", display="smartscalar",
+        nombre="Multifuente", display="smartscalar",
         sql=kpi("round(100.0 * avg((cardinality(fuentes) > 1)::int), 1)"),
         descripcion="% de eventos que informan a la vez USGS y EMSC.", sufijo=" %", decimales=1),
     "disponibilidad": dict(
-        nombre="Disponibilidad", display="progress",
+        nombre="Disp.", display="smartscalar",
         sql="""
-WITH corte AS (SELECT max(acabada_en) AS t FROM ingesta.consultas)
-SELECT round(100.0 * avg((error IS NULL)::int), 2) AS "Disponibilidad"
-FROM ingesta.consultas, corte WHERE acabada_en > corte.t - make_interval(days => {{dias}})
+WITH corte AS (SELECT max(acabada_en) AS t FROM ingesta.consultas),
+ventanas AS (
+    SELECT 'anterior' AS periodo,
+           t - make_interval(days => 2 * {{dias}}) AS inicio,
+           t - make_interval(days => {{dias}}) AS fin
+    FROM corte
+    UNION ALL
+    SELECT 'actual', t - make_interval(days => {{dias}}), t FROM corte
+)
+SELECT ventanas.fin AS "Fin de la ventana",
+       (SELECT round(100.0 * avg((error IS NULL)::int), 2)
+        FROM ingesta.consultas
+        WHERE acabada_en > ventanas.inicio AND acabada_en <= ventanas.fin) AS valor
+FROM ventanas ORDER BY ventanas.fin
 """,
-        descripcion="% de consultas a los feeds (USGS y EMSC) sin error. Objetivo: 99 %.",
-        ajustes={"progress.goal": 99, "progress.color": VERDE}),
+        descripcion="% de consultas a los feeds (USGS y EMSC) sin error; objetivo: 99 %.",
+        sufijo=" %", decimales=2),
     "por_dia": dict(
         nombre="Eventos por día", display="bar",
         sql=BASE + """
@@ -234,7 +273,7 @@ FROM ev GROUP BY date_trunc('day', ocurrencia), 2 ORDER BY date_trunc('day', ocu
                  "graph.show_values": True,
                  "series_settings": {"Ventana actual": {"color": AZUL}, "Antes": {"color": GRIS}}}),
     "magnitudes": dict(
-        nombre="Distribución de magnitudes (ventana actual)", display="bar",
+        nombre="Magnitudes por tramo", display="bar",
         sql=BASE + """
 SELECT floor(magnitud * 2) / 2 AS "Magnitud",
        CASE WHEN magnitud >= {{umbral}} THEN 'Sobre el umbral' ELSE 'Bajo el umbral' END AS "Clase",
@@ -247,7 +286,7 @@ FROM ev WHERE periodo = 'actual' AND magnitud IS NOT NULL GROUP BY 1, 2 ORDER BY
                  "graph.x_axis.title_text": "Magnitud (tramos de 0,5)", "graph.y_axis.title_text": "Eventos",
                  "series_settings": {"Bajo el umbral": {"color": AZUL}, "Sobre el umbral": {"color": NARANJA}}}),
     "paises": dict(
-        nombre="Países con más eventos (ventana actual)", display="row",
+        nombre="Eventos por país", display="row",
         sql=BASE + """
 SELECT pais_nombre AS "País", count(*) AS "Eventos"
 FROM ev WHERE periodo = 'actual' AND pais_nombre <> 'Sin país asignado'
@@ -257,7 +296,7 @@ GROUP BY 1 ORDER BY 2 DESC LIMIT 10
         ajustes={"graph.dimensions": ["País"], "graph.metrics": ["Eventos"], "graph.show_values": True,
                  "series_settings": {"Eventos": {"color": AZUL}}}),
     "top": dict(
-        nombre="Los 10 eventos más fuertes (ventana actual)", display="table",
+        nombre="Eventos más fuertes", display="table",
         sql=BASE + """
 SELECT ev.ocurrencia AS "Fecha (UTC)", round(ev.magnitud::numeric, 1) AS "Magnitud",
        round(ev.profundidad::numeric) AS "Prof. (km)", coalesce(l.lugar, ev.pais_nombre) AS "Lugar",
@@ -287,19 +326,46 @@ PARAMETROS = [
      "sectionId": "number", "default": [7]},
     {"id": "p_umbral", "name": "Umbral de magnitud", "slug": "umbral", "type": "number/=",
      "sectionId": "number", "default": [4.5]},
+    {"id": "p_fecha", "name": "Fecha de ocurrencia", "slug": "fecha", "type": "date/range",
+     "sectionId": "date"},
+    {"id": "p_pais", "name": "País", "slug": "pais", "type": "category",
+     "sectionId": "string"},
+    {"id": "p_fuente", "name": "Fuente (usgs/emsc)", "slug": "fuente", "type": "string/=",
+     "sectionId": "string"},
+    {"id": "p_magnitud_min", "name": "Magnitud mínima", "slug": "magnitud_min",
+     "type": "number/>=", "sectionId": "number"},
+    {"id": "p_profundidad_max", "name": "Profundidad máxima (km)", "slug": "profundidad_max",
+     "type": "number/<=", "sectionId": "number"},
 ]
 VARIABLES = {
     "dias": {"display-name": "Ventana (días)", "default": "7", "param": "p_dias"},
     "umbral": {"display-name": "Umbral de magnitud", "default": "4.5", "param": "p_umbral"},
+    "fecha": {"display-name": "Fecha de ocurrencia", "type": "dimension", "field": "ocurrencia",
+              "param": "p_fecha"},
+    "pais": {"display-name": "País", "type": "dimension", "field": "pais_nombre",
+             "param": "p_pais"},
+    "fuente": {"display-name": "Fuente (usgs/emsc)", "type": "text", "required": False,
+               "param": "p_fuente"},
+    "magnitud_min": {"display-name": "Magnitud mínima", "type": "number", "required": False,
+                     "param": "p_magnitud_min"},
+    "profundidad_max": {"display-name": "Profundidad máxima (km)", "type": "number",
+                        "required": False, "param": "p_profundidad_max"},
 }
 
 
-def etiquetas(consulta):
+def etiquetas(consulta, campos):
     tags = {}
     for nombre, v in VARIABLES.items():
         if "{{" + nombre + "}}" in consulta:
-            tags[nombre] = {"id": f"tag-{nombre}", "name": nombre, "display-name": v["display-name"],
-                            "type": "number", "required": True, "default": v["default"]}
+            tag = {"id": f"tag-{nombre}", "name": nombre, "display-name": v["display-name"]}
+            if v.get("type") == "dimension":
+                tag.update({"type": "dimension", "dimension": ["field", campos[v["field"]], None],
+                            "required": False})
+            else:
+                tag.update({"type": v.get("type", "number"), "required": v.get("required", True)})
+                if "default" in v:
+                    tag["default"] = v["default"]
+            tags[nombre] = tag
     return tags
 
 
@@ -319,14 +385,16 @@ def items(col, modelo):
 def crear_dashboard(nombre_fuente, bd, raiz):
     col = coleccion(nombre_fuente, raiz)
     nombre = f"Observatorio sísmico · {nombre_fuente}"
+    campos = campos_filtro_evento(bd)
     # Se conserva el dashboard (y así su URL y su enlace público); las preguntas se rehacen.
     previas = [c["id"] for c in items(col, "card")]
     tarjetas = {}
     for clave, p in PREGUNTAS.items():
         ajustes = dict(p.get("ajustes", {}))
         if p["display"] == "smartscalar":
-            ajustes.update({"scalar.field": "valor",
-                            "scalar.comparisons": [{"id": "c1", "type": "previousValue"}]})
+            ajustes["scalar.field"] = "valor"
+            if p.get("comparar", True):
+                ajustes["scalar.comparisons"] = [{"id": "c1", "type": "previousValue"}]
             fmt = {}
             if "sufijo" in p:
                 fmt["suffix"] = p["sufijo"]
@@ -338,18 +406,20 @@ def crear_dashboard(nombre_fuente, bd, raiz):
             "name": p["nombre"], "description": p.get("descripcion"), "display": p["display"],
             "collection_id": col, "visualization_settings": ajustes,
             "dataset_query": {"type": "native", "database": bd,
-                              "native": {"query": p["sql"].strip(), "template-tags": etiquetas(p["sql"])}},
+                              "native": {"query": p["sql"].strip(),
+                                         "template-tags": etiquetas(p["sql"], campos)}},
         })
         tarjetas[clave] = tarjeta["id"]
 
-    descripcion = ("KPIs de la última ventana frente a la anterior, tendencia, distribución y detalle. "
-                   "La ventana termina en el último evento registrado. Generado por metabase/provision.py.")
+    descripcion = ("Explora la actividad sísmica por fecha, país, fuente, magnitud y profundidad. "
+                   "Los indicadores comparan la ventana seleccionada con la anterior.")
     dash = next((d for d in items(col, "dashboard") if d["name"] == nombre), None) or         api("POST", "/api/dashboard", {"name": nombre, "collection_id": col, "parameters": PARAMETROS})
     dashcards = []
     for i, (clave, col_, fila, ancho, alto) in enumerate(DISENO, start=1):
         p = PREGUNTAS[clave]
         mapeos = [{"parameter_id": VARIABLES[v]["param"], "card_id": tarjetas[clave],
-                   "target": ["variable", ["template-tag", v]]} for v in etiquetas(p["sql"])]
+                   "target": [("dimension" if VARIABLES[v].get("type") == "dimension" else "variable"),
+                              ["template-tag", v]]} for v in etiquetas(p["sql"], campos)]
         dashcards.append({"id": -i, "card_id": tarjetas[clave], "col": col_, "row": fila,
                           "size_x": ancho, "size_y": alto, "parameter_mappings": mapeos,
                           "visualization_settings": {}})
