@@ -1,0 +1,84 @@
+# Analítica sobre la copia de la base de datos en Supabase: Jupyter (cuadro de mando en Plotly)
+# y Metabase (panel web). No necesita Kafka ni el PostgreSQL local.
+# Requiere en .env: SUPABASE_DB_URL (Supabase → Connect → Session pooler, puerto 5432) y,
+# para Metabase, METABASE_ADMIN_PASSWORD (y METABASE_PORT si el 3000 está ocupado).
+#
+#   docker compose -f compose.analitica.yaml up -d --build             # Jupyter :8888 y Metabase :3000
+#   docker compose -f compose.analitica.yaml run --rm render           # regenera notebooks/cuadro_mando.html
+#   docker compose -f compose.analitica.yaml run --rm metabase-setup   # crea o actualiza el dashboard
+#
+# Para añadir también el PostgreSQL local (stack de compose.yaml levantado) como segunda fuente:
+#   docker compose -f compose.analitica.yaml -f compose.analitica-local.yaml up -d
+#   docker compose -f compose.analitica.yaml -f compose.analitica-local.yaml run --rm metabase-setup
+#
+# Ojo: algunas redes corporativas bloquean la salida al puerto 5432.
+
+name: observatorio-analitica
+
+x-jupyter: &jupyter
+  build: ./jupyter
+  image: observatorio-jupyter:local
+  volumes:
+    - ./notebooks:/home/jovyan/work
+  environment:
+    SUPABASE_DB_URL: "${SUPABASE_DB_URL:?Falta SUPABASE_DB_URL en .env}"
+
+services:
+  jupyter:
+    <<: *jupyter
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8888"
+
+  render:
+    <<: *jupyter
+    profiles: ["render"]
+    working_dir: /home/jovyan/work
+    command:
+      - jupyter
+      - nbconvert
+      - --to=notebook
+      - --execute
+      - --inplace
+      - cuadro_mando.ipynb
+
+  metabase:
+    image: metabase/metabase:v0.64.9.3
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    volumes:
+      # Base de datos interna de Metabase (usuarios, preguntas, dashboards).
+      - metabase_data:/metabase-data
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db
+      MB_SITE_LOCALE: es
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      JAVA_TOOL_OPTIONS: -Xmx1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Aprovisiona Metabase por su API: administrador, conexiones de solo lectura, preguntas y
+  # dashboard. Idempotente: se puede relanzar tras cambiar metabase/provision.py.
+  metabase-setup:
+    image: observatorio-jupyter:local
+    profiles: ["setup"]
+    depends_on:
+      metabase:
+        condition: service_healthy
+    volumes:
+      - ./metabase:/home/jovyan/metabase:ro
+    command: ["python", "/home/jovyan/metabase/provision.py"]
+    environment:
+      METABASE_URL: http://metabase:3000
+      METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL:-admin@observatorio.local}
+      METABASE_ADMIN_PASSWORD: "${METABASE_ADMIN_PASSWORD:?Falta METABASE_ADMIN_PASSWORD en .env}"
+      SUPABASE_DB_URL: "${SUPABASE_DB_URL:?Falta SUPABASE_DB_URL en .env}"
+
+volumes:
+  metabase_data:

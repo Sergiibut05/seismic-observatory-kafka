@@ -1,0 +1,21 @@
+# Añade el PostgreSQL local (stack de compose.yaml, proyecto "seismic-observatory") como
+# segunda fuente de Metabase. Ese stack tiene que estar levantado: aquí solo se usa su red.
+# Requiere POSTGRES_PASSWORD en .env (la misma con la que se levantó compose.yaml).
+
+services:
+  metabase:
+    networks: [default, observatorio]
+
+  metabase-setup:
+    networks: [default, observatorio]
+    environment:
+      LOCAL_POSTGRES_HOST: postgres
+      LOCAL_POSTGRES_PORT: "5432"
+      LOCAL_POSTGRES_DB: ${POSTGRES_DB:-observatorio}
+      LOCAL_POSTGRES_USER: ${POSTGRES_USER:-observatorio}
+      LOCAL_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}"
+
+networks:
+  observatorio:
+    external: true
+    name: seismic-observatory_default
