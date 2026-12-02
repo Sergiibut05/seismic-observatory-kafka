@@ -8,7 +8,8 @@
 
 Idempotente: se conserva el dashboard (misma URL y enlace público) y se rehacen sus preguntas.
 Variables: METABASE_URL, METABASE_ADMIN_EMAIL, METABASE_ADMIN_PASSWORD, SUPABASE_DB_URL y,
-opcionales, LOCAL_POSTGRES_HOST/PORT/DB/USER/PASSWORD.
+opcionales, LOCAL_POSTGRES_HOST/PORT/DB/USER/PASSWORD y METABASE_SITE_URL (URL pública, p. ej.
+la de Tailscale Funnel: con ella los enlaces públicos que genera Metabase apuntan fuera).
 """
 
 import hashlib
@@ -27,6 +28,7 @@ from psycopg import sql
 MB = os.environ.get("METABASE_URL", "http://metabase:3000").rstrip("/")
 ADMIN_EMAIL = os.environ.get("METABASE_ADMIN_EMAIL", "admin@observatorio.local")
 ADMIN_PASSWORD = os.environ["METABASE_ADMIN_PASSWORD"]
+SITE_URL = os.environ.get("METABASE_SITE_URL", "").strip().rstrip("/")
 ROL = "metabase_lectura"
 ESQUEMAS = ["live", "ingesta", "fusion", "historico"]
 COLECCION_RAIZ = "Observatorio sísmico"
@@ -88,6 +90,8 @@ def iniciar_sesion():
         {"value": {"type/Number": {"number_separators": ",."},
                    "type/Temporal": {"date_style": "D MMMM, YYYY", "time_style": "HH:mm"}}})
     api("PUT", "/api/setting/enable-public-sharing", {"value": True})
+    if SITE_URL:
+        api("PUT", "/api/setting/site-url", {"value": SITE_URL})
 
 
 # ── Rol de solo lectura en cada base de datos ───────────────────────
@@ -439,7 +443,7 @@ def main():
     for nombre, detalles in fuentes():
         bd = registrar_bd(nombre, detalles)
         dash, uuid = crear_dashboard(nombre, bd, raiz)
-        print(f"[{nombre}] dashboard {dash}: /dashboard/{dash}  ·  público: /public/dashboard/{uuid}")
+        print(f"[{nombre}] dashboard {dash}: {SITE_URL}/dashboard/{dash}  ·  público: {SITE_URL}/public/dashboard/{uuid}")
 
 
 if __name__ == "__main__":

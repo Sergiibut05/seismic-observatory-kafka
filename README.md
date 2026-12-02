@@ -26,6 +26,7 @@ equivalente?**
 5. [Operaciones habituales](#operaciones-habituales)
 6. [Pruebas](#pruebas)
 7. [Publicar el panel para la defensa (Netlify + ngrok)](#publicar-el-panel-para-la-defensa-netlify--ngrok)
+   - [Acceso remoto a Jupyter y Metabase (Tailscale Funnel)](#acceso-remoto-a-jupyter-y-metabase-tailscale-funnel)
 8. [Configuración, puertos y listeners](#configuración-puertos-y-listeners)
 9. [Solución de problemas](#solución-de-problemas)
 10. [Estructura del repositorio](#estructura-del-repositorio)
@@ -349,6 +350,49 @@ con el plan B local, está en la [memoria, §14](docs/MEMORIA.md#s14)):
 > La URL gratuita de ngrok puede cambiar cada vez que reinicias el túnel; si cambia, repite los pasos 3 y 5. El
 > authtoken de ngrok se configura en tu equipo, nunca en Git ni en Angular.
 
+### Acceso remoto a Jupyter y Metabase (Tailscale Funnel)
+
+La analítica ([compose.analitica.yaml](compose.analitica.yaml): Jupyter con `cuadro_mando.ipynb` y Metabase, contra
+Supabase) puede abrirse desde cualquier sitio añadiendo [compose.remoto.yaml](compose.remoto.yaml). Un contenedor de
+Tailscale publica ambos servicios por HTTPS con **URL fija** en `*.ts.net`: no hay que abrir puertos en el router ni
+tener dominio, y la URL no cambia al reiniciar el equipo. La configuración del proxy está en
+[tailscale/serve.json](tailscale/serve.json).
+
+Una sola vez, en la [consola de Tailscale](https://login.tailscale.com/admin) (cuenta gratuita):
+
+1. **DNS** → activa *MagicDNS* y *HTTPS Certificates*. Apunta el nombre de la tailnet (`tailXXXX.ts.net`).
+2. **Access controls**: la política debe dar el atributo `funnel` a tu usuario (la política por defecto ya trae
+   `"nodeAttrs": [{"target": ["autogroup:member"], "attr": ["funnel"]}]`).
+3. **Settings → Keys** → *Generate auth key* (sin etiquetas) y pégala en `.env` como `TS_AUTHKEY`.
+4. En `.env`: `JUPYTER_TOKEN` (larga y aleatoria), `SUPABASE_DB_URL` y `METABASE_ADMIN_PASSWORD`.
+
+En el equipo que queda encendido:
+
+```powershell
+docker compose -f compose.analitica.yaml -f compose.remoto.yaml up -d --build
+docker compose -f compose.analitica.yaml -f compose.remoto.yaml logs tailscale   # espera a ver el nombre .ts.net
+# Pon METABASE_SITE_URL=https://observatorio.tailXXXX.ts.net:8443 en .env y aprovisiona Metabase:
+docker compose -f compose.analitica.yaml -f compose.remoto.yaml run --rm metabase-setup
+```
+
+Después, en **Machines**, abre el equipo `observatorio` y elige *Disable key expiry* para que no haya que volver a
+autenticarlo a los 180 días.
+
+| Servicio | URL | Acceso |
+| --- | --- | --- |
+| Jupyter | `https://observatorio.tailXXXX.ts.net/lab?token=<JUPYTER_TOKEN>` | Token de `.env`; ejecuta celdas en el contenedor |
+| Metabase | `https://observatorio.tailXXXX.ts.net:8443` | `METABASE_ADMIN_EMAIL` / `METABASE_ADMIN_PASSWORD` |
+| Dashboard público | La URL `…/public/dashboard/<uuid>` que imprime `metabase-setup` | Sin usuario, solo lectura |
+
+Para añadir el PostgreSQL local como segunda fuente de Metabase (con la pila de `compose.yaml` levantada en el mismo
+equipo), mete también `-f compose.analitica-local.yaml` antes de `compose.remoto.yaml` en las dos órdenes.
+
+> [!WARNING]
+> Funnel publica en Internet. Jupyter ejecuta código, así que su único cerrojo es `JUPYTER_TOKEN`: no lo compartas y
+> cámbialo si se filtra (`up -d` de nuevo). Con acceso remoto el Jupyter de la analítica no publica el `8888` en el
+> anfitrión, así que no choca con el Jupyter de `compose.yaml`. Para que solo entren tus dispositivos (con la app de
+> Tailscale), borra el bloque `AllowFunnel` de `tailscale/serve.json`.
+
 ---
 
 ## Configuración, puertos y listeners
@@ -394,6 +438,8 @@ servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`. Jupyter también e
 ```text
 backend/          Productores, consumidor, API y fusión (Python 3.12; la fusión con su propia imagen, Dockerfile.fusion)
 jupyter/          Imagen JupyterLab con psycopg
+metabase/         Aprovisionamiento de Metabase por su API (provision.py)
+tailscale/        Configuración de Tailscale Funnel para el acceso remoto (compose.remoto.yaml)
 notebooks/        Notebooks de análisis (montados en Jupyter)
 db/init/          Esquema SQL idempotente
 frontend/         Panel Angular (Leaflet + globe.gl)

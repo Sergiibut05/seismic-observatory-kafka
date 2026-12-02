@@ -1,0 +1,47 @@
+# Acceso remoto a Jupyter y Metabase con Tailscale Funnel: URL HTTPS fija en *.ts.net, sin abrir
+# puertos en el router ni tener dominio propio. Se añade encima de compose.analitica.yaml:
+#
+#   docker compose -f compose.analitica.yaml -f compose.remoto.yaml up -d --build
+#   docker compose -f compose.analitica.yaml -f compose.remoto.yaml run --rm metabase-setup
+#
+# Con el PostgreSQL local como segunda fuente de Metabase (stack de compose.yaml levantado):
+#   docker compose -f compose.analitica.yaml -f compose.analitica-local.yaml -f compose.remoto.yaml up -d --build
+#
+# URLs (TS_HOSTNAME=observatorio y tu tailnet, p. ej. tail1234.ts.net):
+#   Jupyter:  https://observatorio.tail1234.ts.net/lab?token=<JUPYTER_TOKEN>
+#   Metabase: https://observatorio.tail1234.ts.net:8443
+#
+# Requiere en .env: TS_AUTHKEY y JUPYTER_TOKEN. Pasos en el README («Acceso remoto»).
+# Funnel publica en Internet: Jupyter ejecuta código, así que su token debe ser largo y secreto.
+
+services:
+  jupyter:
+    environment:
+      # Token fijo (la imagen lo lee de JUPYTER_TOKEN); sin él Jupyter generaría uno en cada arranque.
+      JUPYTER_TOKEN: "${JUPYTER_TOKEN:?Falta JUPYTER_TOKEN en .env (cadena larga y aleatoria)}"
+    # Fuera se entra por Funnel. Sin puerto en el anfitrión no choca con el Jupyter de compose.yaml (8888).
+    ports: !reset []
+
+  tailscale:
+    # `stable` sigue la última versión estable; Funnel cambia con frecuencia y conviene estar al día.
+    image: tailscale/tailscale:stable
+    hostname: ${TS_HOSTNAME:-observatorio}
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "${TS_AUTHKEY:?Falta TS_AUTHKEY en .env (Tailscale → Settings → Keys)}"
+      TS_HOSTNAME: ${TS_HOSTNAME:-observatorio}
+      TS_STATE_DIR: /var/lib/tailscale
+      # Solo inicia sesión la primera vez: la clave de autenticación caduca, el nodo no.
+      TS_AUTH_ONCE: "true"
+      TS_USERSPACE: "true"
+      # Se monta la carpeta, no el fichero, para que Tailscale detecte los cambios.
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    depends_on:
+      - jupyter
+      - metabase
+
+volumes:
+  tailscale_state:

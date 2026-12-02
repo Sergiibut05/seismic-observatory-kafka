@@ -12,6 +12,8 @@
 #   docker compose -f compose.analitica.yaml -f compose.analitica-local.yaml run --rm metabase-setup
 #
 # Ojo: algunas redes corporativas bloquean la salida al puerto 5432.
+#
+# Para abrir Jupyter y Metabase desde fuera de casa, añade compose.remoto.yaml (Tailscale Funnel).
 
 name: observatorio-analitica
 
@@ -79,6 +81,8 @@ services:
       METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL:-admin@observatorio.local}
       METABASE_ADMIN_PASSWORD: "${METABASE_ADMIN_PASSWORD:?Falta METABASE_ADMIN_PASSWORD en .env}"
       SUPABASE_DB_URL: "${SUPABASE_DB_URL:?Falta SUPABASE_DB_URL en .env}"
+      # Opcional: URL pública (Tailscale Funnel, compose.remoto.yaml) para los enlaces compartidos.
+      METABASE_SITE_URL: ${METABASE_SITE_URL:-}
 
 volumes:
   metabase_data:
