@@ -248,6 +248,9 @@ _DDL = (
     "INSERT INTO ingesta.version_esquema (version, nombre) VALUES (4, 'estado_actual') ON CONFLICT (version) DO NOTHING",
 )
 
+# Versiones que se proyectan de una vez al arrancar (rellenar_estado).
+LOTE_RELLENO = 500
+
 _UPSERT_PAIS = (
     "INSERT INTO ingesta.pais (codigo, nombre, continente, subregion) VALUES (%s, %s, %s, %s) "
     "ON CONFLICT (codigo) DO UPDATE SET nombre = EXCLUDED.nombre, "
@@ -272,34 +275,46 @@ async def asegurar_modelo(db: Database, indice: IndicePaises | None) -> dict[str
 
 
 async def rellenar_estado(db: Database, indice: IndicePaises, esquema: str) -> int:
-    """Proyecta las versiones ya guardadas. Una revisión vieja no pisa a una más nueva."""
+    """Proyecta las versiones guardadas que aún no están en el estado actual.
+
+    Solo lee las que faltan, y por lotes: con cientos de miles de versiones, cargar la tabla entera en
+    cada arranque agota la memoria del contenedor. Una revisión vieja no pisa a una más nueva.
+    """
     identificador = _esquema(esquema)
-    filas = await db.consultar(
-        sql.SQL(
-            "SELECT event_id, updated, source, mode, sintetico, ingested_at, processed_at, original "
-            "FROM {}.versiones_evento ORDER BY updated"
-        ).format(identificador),
-        timeout=30,
-    )
-    async with db.transaccion(timeout=120) as conn:
-        for event_id, updated, source, mode, sintetico, ingested_at, processed_at, original in filas:
-            contenido = evaluar(original)
-            if not isinstance(contenido, Contenido):
-                continue
-            codigo, nombre = indice.asignar(contenido.longitud, contenido.latitud)
-            await _upsert_actual(
-                conn,
-                identificador,
-                event_id,
-                updated,
-                contenido,
-                codigo,
-                nombre,
-                source,
-                mode,
-                sintetico,
-                ingested_at,
-                processed_at,
-                fuentes_de(original, source),
-            )
-    return len(filas)
+    consulta = sql.SQL(
+        "SELECT v.event_id, v.updated, v.source, v.mode, v.sintetico, v.ingested_at, v.processed_at, v.original "
+        "FROM {esquema}.versiones_evento v "
+        "WHERE (%s::text IS NULL OR (v.event_id, v.updated) > (%s::text, %s::timestamptz)) "
+        "AND NOT EXISTS (SELECT 1 FROM {esquema}.evento_actual a "
+        "WHERE a.event_id = v.event_id AND a.updated >= v.updated) "
+        "ORDER BY v.event_id, v.updated LIMIT %s"
+    ).format(esquema=identificador)
+    total = 0
+    ultimo_id, ultimo_updated = None, None
+    while True:
+        filas = await db.consultar(consulta, (ultimo_id, ultimo_id, ultimo_updated, LOTE_RELLENO), timeout=60)
+        if not filas:
+            return total
+        async with db.transaccion(timeout=120) as conn:
+            for event_id, updated, source, mode, sintetico, ingested_at, processed_at, original in filas:
+                contenido = evaluar(original)
+                if not isinstance(contenido, Contenido):
+                    continue
+                codigo, nombre = indice.asignar(contenido.longitud, contenido.latitud)
+                await _upsert_actual(
+                    conn,
+                    identificador,
+                    event_id,
+                    updated,
+                    contenido,
+                    codigo,
+                    nombre,
+                    source,
+                    mode,
+                    sintetico,
+                    ingested_at,
+                    processed_at,
+                    fuentes_de(original, source),
+                )
+        total += len(filas)
+        ultimo_id, ultimo_updated = filas[-1][0], filas[-1][1]
