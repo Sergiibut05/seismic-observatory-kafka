@@ -318,7 +318,8 @@
 }
 .mapa-bloque .ficha__datos {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* min-content y no 0: Leaflet mide la ficha por su contenido, y con 0 las fechas no contaban. */
+  grid-template-columns: auto minmax(min-content, 1fr);
   gap: var(--e-1) var(--e-3);
   margin: 0;
   font-size: var(--t-sm);
@@ -331,6 +332,12 @@
   margin: 0;
   font-family: var(--fuente-mono);
   white-space: nowrap;
+}
+/* En pantallas muy estrechas la fecha y la hora pueden partirse en dos líneas. */
+@media (max-width: 24rem) {
+  .mapa-bloque .ficha__datos dd {
+    white-space: normal;
+  }
 }
 .mapa-bloque .ficha__datos dd.ficha__id {
   white-space: normal;

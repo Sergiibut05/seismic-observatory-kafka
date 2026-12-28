@@ -247,7 +247,7 @@ export class Mapa {
       this.capa = L.featureGroup().addTo(mapa);
       this.popup = L.popup({
         minWidth: 240,
-        maxWidth: 300,
+        maxWidth: 340,
         className: 'ficha-popup',
         autoPanPadding: [24, 24],
       });

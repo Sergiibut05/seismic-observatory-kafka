@@ -136,9 +136,10 @@
   cursor: pointer;
 }
 
+/* En columna y no con filas contadas: la escena ocupa lo que sobre, haya los avisos que haya encima. */
 .app--globo {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100svh;
   overflow: hidden;
   background: var(--escena-fondo);
@@ -149,6 +150,7 @@
 }
 
 .rejilla--globo {
+  flex: 1 1 0;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: relative;
