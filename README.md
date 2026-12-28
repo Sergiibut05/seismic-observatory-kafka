@@ -7,7 +7,7 @@ event and shows them on a live map. For each M ≥ 5.0 earthquake, a small model
 one nearby within 24 hours, stores it before the outcome is known, and checks it afterwards.
 
 <p align="center">
-  <img src="docs/img/panel.jpg" alt="Dashboard: system status in the header, filters on the left and a flat map with one circle per earthquake, coloured by depth" width="900">
+  <img src="docs/img/panel-en.png" alt="Dashboard: system status in the header, filters on the left and a flat map with one circle per earthquake, coloured by depth" width="900">
 </p>
 
 **[Open the live dashboard](https://seismic-observatory-kafka.netlify.app/)** (in Spanish and English) ·
@@ -100,6 +100,10 @@ better; an AUC of 0.5 is chance.
   depth ties. I kept the logistic regression because each probability can be explained as a sum of seven contributions.
 - **On the observatory's own data** (August–December 2026, computed afterwards) it gave an average of 40% and 41% happened,
   over 877 earthquakes.
+
+<p align="center">
+  <img src="docs/img/replicas-en.png" alt="Aftershock probability block: the latest estimate and the facts behind it, earlier estimates with their outcome, and expected versus observed rates" width="900">
+</p>
 
 **What it is not.** It is an experimental statistical estimate. It does not predict earthquakes, it is not an alert and it must
 not be used for safety decisions.

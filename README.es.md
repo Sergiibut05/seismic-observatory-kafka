@@ -304,6 +304,10 @@ es azar.
 - ***Gradient boosting* es algo mejor**, y el modelo sismológico con profundidad empata. Se sirve la logística porque cada
   probabilidad se puede explicar sumando siete aportes: es una decisión de diseño.
 
+<p align="center">
+  <img src="docs/img/replicas-es.png" alt="Bloque de probabilidad de réplica: la última estimación y sus motivos, las anteriores con su resultado, y lo esperado frente a lo ocurrido" width="900">
+</p>
+
 Datos, calibración, límites y cómo se reentrena, en la [ficha del modelo](docs/MODELO-REPLICAS.md).
 
 ---
