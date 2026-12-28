@@ -17,20 +17,34 @@ equivalente?**
 > **Panel publicado:** <https://seismic-observatory-kafka.netlify.app/> (tiene datos mientras el backend y el túnel están
 > encendidos en el equipo del alumno). **Vídeo de demostración:** <https://youtu.be/sGycpZkdeCE>.
 
+## Enlaces
+
+| Qué | URL | Acceso |
+| --- | --- | --- |
+| Panel Angular | <https://seismic-observatory-kafka.netlify.app/> | Abierto |
+| Cuadro de mando de Metabase | [Dashboard público](https://observatorio.taile57346.ts.net:8443/public/dashboard/84516547-c2e4-4b79-bd48-c9eb52b9c3ac) | Abierto, solo lectura |
+| Metabase | <https://observatorio.taile57346.ts.net:8443/dashboard/2> | Usuario y contraseña |
+| Jupyter (`cuadro_mando.ipynb`) | <https://observatorio.taile57346.ts.net/lab> | Token (`JUPYTER_TOKEN`) |
+
+Todo menos el panel se sirve desde un portátil: si está apagado, los enlaces no responden y el panel se abre sin datos.
+Las URLs no cambian al reiniciarlo; Metabase puede tardar un par de minutos en volver. El token y las contraseñas están
+solo en `.env`, nunca en Git.
+
 ## Índice
 
 1. [Cómo funciona](#cómo-funciona)
 2. [Puesta en marcha](#puesta-en-marcha)
 3. [Qué se ve en el panel](#qué-se-ve-en-el-panel)
-4. [La API](#la-api)
-5. [Operaciones habituales](#operaciones-habituales)
-6. [Pruebas](#pruebas)
-7. [Publicar el panel para la defensa (Netlify + ngrok)](#publicar-el-panel-para-la-defensa-netlify--ngrok)
+4. [Cuadros de mando (Jupyter y Metabase)](#cuadros-de-mando-jupyter-y-metabase)
+5. [La API](#la-api)
+6. [Operaciones habituales](#operaciones-habituales)
+7. [Pruebas](#pruebas)
+8. [Publicar el panel para la defensa (Netlify + ngrok)](#publicar-el-panel-para-la-defensa-netlify--ngrok)
    - [Acceso remoto a Jupyter y Metabase (Tailscale Funnel)](#acceso-remoto-a-jupyter-y-metabase-tailscale-funnel)
-8. [Configuración, puertos y listeners](#configuración-puertos-y-listeners)
-9. [Solución de problemas](#solución-de-problemas)
-10. [Estructura del repositorio](#estructura-del-repositorio)
-11. [Cómo se ha desarrollado](#cómo-se-ha-desarrollado)
+9. [Configuración, puertos y listeners](#configuración-puertos-y-listeners)
+10. [Solución de problemas](#solución-de-problemas)
+11. [Estructura del repositorio](#estructura-del-repositorio)
+12. [Cómo se ha desarrollado](#cómo-se-ha-desarrollado)
 
 ---
 
@@ -215,6 +229,40 @@ USGS: no predicen terremotos ni evalúan el riesgo.
 
 ---
 
+## Cuadros de mando (Jupyter y Metabase)
+
+Dos cuadros con los mismos datos y las mismas definiciones, pensados para que el responsable del observatorio revise la
+semana: cuánta actividad hubo, si pasó algo importante y dónde, y si la recogida de datos funcionó.
+
+<p align="center">
+  <a href="https://observatorio.taile57346.ts.net:8443/public/dashboard/84516547-c2e4-4b79-bd48-c9eb52b9c3ac"><img src="docs/img/metabase.png" alt="Cuadro de Metabase: cinco KPIs arriba, mapa de terremotos y eventos por día en el centro, y magnitudes, países y los más fuertes abajo" width="900"></a>
+</p>
+
+| KPI | Qué mide | Con qué se compara |
+| --- | --- | --- |
+| Eventos | Terremotos distintos en la ventana (7 días por defecto) | La ventana anterior |
+| Magnitud máxima | La mayor magnitud de la ventana | La ventana anterior |
+| Eventos fuertes | Terremotos con magnitud ≥ 4,5 (umbral configurable) | La ventana anterior |
+| Cobertura multifuente | % de terremotos que registran USGS y EMSC a la vez | La ventana anterior |
+| Disponibilidad del feed | % de consultas a las fuentes sin error | Objetivo del 99 % |
+
+- **Notebook** ([notebooks/cuadro_mando.ipynb](notebooks/cuadro_mando.ipynb)): extracción, calidad, limpieza, KPIs,
+  cuadro en Plotly con un desplegable de zona que filtra todos los gráficos, y conclusiones que se calculan con los
+  datos. Al ejecutarlo exporta [notebooks/cuadro_mando.html](notebooks/cuadro_mando.html), que se abre sin Jupyter.
+- **Metabase** ([metabase/provision.py](metabase/provision.py)): cabe en una pantalla de 1920×1080 sin desplazarse.
+  Tiene filtros de días, fecha, zona, país, fuente, magnitud, profundidad y umbral, y al pulsar un día, un país o una
+  magnitud se filtra el cuadro entero. El script lo crea o lo actualiza sin cambiar su URL.
+
+**Datos.** Los dos leen de Supabase, no del PostgreSQL local. Es una copia **puntual** que no se actualiza sola: la
+última carga cubre del 10 de junio al 10 de diciembre de 2026 (125.601 eventos), y la ventana de 7 días se cuenta
+desde el último evento copiado. Para ponerla al día, ver
+[Copiar los datos a Supabase](#operaciones-habituales).
+
+**Duplicados.** El USGS publica a veces el mismo terremoto con ids de redes distintas. Los dos cuadros los descartan con
+el criterio de la fusión (≤ 30 s y unos 100 km) y se quedan con el que tiene más fuentes.
+
+---
+
 ## La API
 
 Base local: `http://127.0.0.1:8000`. Contrato completo en [docs/CONTRATO-API.md](docs/CONTRATO-API.md) y en
@@ -285,6 +333,22 @@ docker compose logs fusion --since 5m          # result=listo action=lote … fu
 ```
 
 Los originales de cada tramo quedan en `data/relleno/<fuente>/`.
+</details>
+
+<details>
+<summary><b>Copiar los datos a Supabase (cuadros de mando)</b></summary>
+
+[scripts/copiar_a_supabase.py](scripts/copiar_a_supabase.py) copia del PostgreSQL local los eventos y las consultas que
+Supabase aún no tiene. Solo añade: no borra ni modifica lo que ya hay, y se puede repetir. Con `--seco` cuenta sin
+escribir. Usa la imagen de Jupyter y la `SUPABASE_DB_URL` de `.env`:
+
+```bash
+CLAVE=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
+docker run --rm --network seismic-observatory_default --env-file .env \
+  -e LOCAL_DB_URL="postgresql://observatorio:$CLAVE@postgres:5432/observatorio" \
+  -v ./scripts:/scripts:ro observatorio-jupyter:local \
+  python /scripts/copiar_a_supabase.py --desde 2026-06-10
+```
 </details>
 
 <details>
@@ -429,6 +493,7 @@ servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`. Jupyter también e
 | Jupyter pide un token | `docker compose logs jupyter` muestra la URL de acceso con el token |
 | El panel dice «La API no responde» | `docker compose ps`; si `api` está parada, `docker compose start api`. El panel se recupera solo |
 | `eventos_reales` no sube | `docker compose logs producer --since 5m`: sin red, el productor reintenta solo |
+| `consumer` se reinicia en bucle tras cargar muchos datos | Imagen antigua, que leía todas las versiones al arrancar: `docker compose up -d --build consumer` |
 | `npm start` falla en `catalogo:verificar` | `npm run catalogo:copiar` restaura la copia del catálogo |
 
 ---
@@ -444,7 +509,7 @@ notebooks/        Notebooks de análisis (montados en Jupyter)
 db/init/          Esquema SQL idempotente
 frontend/         Panel Angular (Leaflet + globe.gl)
 catalogo/         Países de Natural Earth (1:50m, 242 países) y su manifiesto
-scripts/          Descarga del catálogo y limpieza de sintéticos
+scripts/          Descarga del catálogo, limpieza de sintéticos y copia a Supabase
 docs/             Memoria, contrato de la API, fuentes y licencias, enunciado e imágenes del README
 specs/NNN-*/      Una carpeta por feature: spec, plan, tareas y evidencias
 data/             Feed y histórico descargados (fuera de Git)

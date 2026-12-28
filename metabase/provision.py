@@ -194,7 +194,9 @@ def campos_filtro_evento(bd):
 
 
 # ── Preguntas (SQL nativo) ──────────────────────────────────────────
-# Los filtros opcionales permiten cruzar ventanas temporales con país, fuente y características.
+# `ev` = eventos reales con sus variables derivadas (zona, país o «En el mar», rango de profundidad,
+# periodo) y los filtros opcionales del dashboard. El LEFT JOIN con la tabla de países no pierde los
+# terremotos en el mar; las coordenadas y el lugar salen del GeoJSON original de la versión vigente.
 BASE = """
 WITH corte AS (
     SELECT max(ocurrencia) AS t
@@ -202,24 +204,61 @@ WITH corte AS (
     WHERE NOT sintetico [[AND {{fecha}}]]
 ),
 ev AS (
-    SELECT live.evento_actual.*,
-           CASE WHEN ocurrencia > c.t - make_interval(days => {{dias}}) THEN 'actual'
-                WHEN ocurrencia > c.t - make_interval(days => 2 * {{dias}}) THEN 'anterior' END AS periodo,
-           c.t AS corte
-    FROM live.evento_actual CROSS JOIN corte c
-    WHERE NOT sintetico
-      [[AND {{fecha}}]]
-      [[AND {{pais}}]]
-      [[AND lower({{fuente}}) = ANY(fuentes)]]
-      [[AND magnitud >= {{magnitud_min}}]]
-      [[AND profundidad <= {{profundidad_max}}]]
+    SELECT * FROM (
+        SELECT live.evento_actual.event_id, live.evento_actual.ocurrencia, live.evento_actual.magnitud,
+               live.evento_actual.profundidad, live.evento_actual.fuentes,
+               (v.original #>> '{event,geometry,coordinates,1}')::float AS latitud,
+               (v.original #>> '{event,geometry,coordinates,0}')::float AS longitud,
+               v.original #>> '{event,properties,place}' AS lugar,
+               CASE WHEN p.codigo IS NULL THEN 'En el mar' ELSE live.evento_actual.pais_nombre END AS pais,
+               CASE p.continente WHEN 'Africa' THEN 'África' WHEN 'Asia' THEN 'Asia' WHEN 'Europe' THEN 'Europa'
+                    WHEN 'North America' THEN 'América del Norte' WHEN 'South America' THEN 'América del Sur'
+                    WHEN 'Oceania' THEN 'Oceanía' WHEN 'Antarctica' THEN 'Antártida'
+                    WHEN 'Seven seas (open ocean)' THEN 'Islas oceánicas' ELSE 'En el mar' END AS zona,
+               CASE WHEN live.evento_actual.profundidad < 70 THEN 'Superficial'
+                    WHEN live.evento_actual.profundidad < 300 THEN 'Intermedio' ELSE 'Profundo' END AS rango_prof,
+               CASE WHEN ocurrencia > c.t - make_interval(days => {{dias}}) THEN 'actual'
+                    WHEN ocurrencia > c.t - make_interval(days => 2 * {{dias}}) THEN 'anterior' END AS periodo,
+               c.t AS corte
+        FROM live.evento_actual
+        CROSS JOIN corte c
+        LEFT JOIN live.versiones_evento v
+               ON v.event_id = live.evento_actual.event_id AND v.updated = live.evento_actual.updated
+        LEFT JOIN ingesta.pais p ON p.codigo = live.evento_actual.pais_codigo
+        WHERE NOT live.evento_actual.sintetico /*RANGO*/
+          -- Posibles duplicados (USGS publica a veces el mismo terremoto con ids de redes distintas): se
+          -- descarta el evento si hay otro a <= 30 s y ~100 km con más fuentes o, a igualdad, con id menor.
+          AND NOT EXISTS (
+              SELECT 1 FROM live.evento_actual o
+              WHERE o.event_id <> live.evento_actual.event_id AND NOT o.sintetico
+                AND o.ocurrencia BETWEEN live.evento_actual.ocurrencia - interval '30 seconds'
+                                     AND live.evento_actual.ocurrencia + interval '30 seconds'
+                AND abs(o.latitud - live.evento_actual.latitud) <= 0.9
+                AND abs(o.longitud - live.evento_actual.longitud)
+                    * cos(radians(least(abs(o.latitud), abs(live.evento_actual.latitud)))) <= 0.9
+                AND (cardinality(o.fuentes) > cardinality(live.evento_actual.fuentes)
+                     OR (cardinality(o.fuentes) = cardinality(live.evento_actual.fuentes)
+                         AND o.event_id < live.evento_actual.event_id)))
+          [[AND {{fecha}}]]
+          [[AND lower({{fuente}}) = ANY(live.evento_actual.fuentes)]]
+          [[AND live.evento_actual.magnitud >= {{magnitud_min}}]]
+    ) x
+    WHERE true
+      [[AND pais = {{pais}}]]
+      [[AND (zona = {{zona}} OR ({{zona}} = 'En tierra' AND zona <> 'En el mar'))]]
+      [[AND rango_prof = {{profundidad}}]]
 )
 """
 
 
+# Casi todas las preguntas solo miran la ventana actual y la anterior: se recorta antes de leer el JSON.
+BASE_VENTANAS = BASE.replace("/*RANGO*/", "AND ocurrencia > c.t - make_interval(days => 2 * {{dias}})")
+BASE = BASE.replace(" /*RANGO*/", "")
+
+
 def kpi(expr):
     """Dos filas (ventana anterior, ventana actual) para que Metabase muestre la variación."""
-    return BASE + f"""
+    return BASE_VENTANAS + f"""
 SELECT p.fin AS "Fin de la ventana", (SELECT {expr} FROM ev WHERE ev.periodo = p.periodo) AS valor
 FROM (SELECT 'anterior' AS periodo, max(corte) - make_interval(days => {{{{dias}}}}) AS fin FROM ev
       UNION ALL SELECT 'actual', max(corte) FROM ev) p
@@ -232,18 +271,18 @@ PREGUNTAS = {
         nombre="Eventos", display="smartscalar", sql=kpi("count(*)"),
         descripcion="Terremotos distintos en la ventana, frente a la ventana anterior de la misma duración."),
     "mag_max": dict(
-        nombre="Mág. máx.", display="smartscalar", sql=kpi("round(max(magnitud)::numeric, 1)"),
-        descripcion="Mayor magnitud registrada en la ventana.", decimales=1),
+        nombre="Magnitud máxima", display="smartscalar", sql=kpi("round(max(magnitud)::numeric, 1)"),
+        descripcion="Mayor magnitud registrada en la ventana, frente a la ventana anterior.", decimales=1),
     "fuertes": dict(
-        nombre="Fuertes", display="smartscalar",
+        nombre="Eventos fuertes (≥ umbral)", display="smartscalar",
         sql=kpi("count(*) FILTER (WHERE magnitud >= {{umbral}})"),
-        descripcion="Eventos con magnitud igual o superior al umbral del filtro."),
+        descripcion="Eventos con magnitud igual o superior al umbral del filtro (4,5 por defecto)."),
     "multifuente": dict(
-        nombre="Multifuente", display="smartscalar",
+        nombre="Cobertura multifuente", display="smartscalar",
         sql=kpi("round(100.0 * avg((cardinality(fuentes) > 1)::int), 1)"),
         descripcion="% de eventos que informan a la vez USGS y EMSC.", sufijo=" %", decimales=1),
     "disponibilidad": dict(
-        nombre="Disp.", display="smartscalar",
+        nombre="Disponibilidad del feed", display="smartscalar",
         sql="""
 WITH corte AS (SELECT max(acabada_en) AS t FROM ingesta.consultas),
 ventanas AS (
@@ -260,100 +299,130 @@ SELECT ventanas.fin AS "Fin de la ventana",
         WHERE acabada_en > ventanas.inicio AND acabada_en <= ventanas.fin) AS valor
 FROM ventanas ORDER BY ventanas.fin
 """,
-        descripcion="% de consultas a los feeds (USGS y EMSC) sin error; objetivo: 99 %.",
-        sufijo=" %", decimales=2),
-    "por_dia": dict(
-        nombre="Eventos por día", display="bar",
-        sql=BASE + """
-SELECT to_char(date_trunc('day', ocurrencia), 'DD/MM') AS "Día",
-       CASE WHEN periodo = 'actual' THEN 'Ventana actual' ELSE 'Antes' END AS "Periodo",
-       count(*) AS "Eventos"
-FROM ev GROUP BY date_trunc('day', ocurrencia), 2 ORDER BY date_trunc('day', ocurrencia)
+        descripcion="% de consultas a los feeds (USGS y EMSC) sin error, frente al objetivo del 99 %.",
+        sufijo=" %", decimales=2,
+        comparaciones=[{"id": "c1", "type": "staticNumber", "label": "objetivo", "value": 99}]),
+    "mapa": dict(
+        nombre="Dónde ocurrieron · M ≥ 2,5 (pulsa un punto para ver el detalle)", display="map",
+        sql=BASE_VENTANAS + """
+SELECT latitud AS "Latitud", longitud AS "Longitud", coalesce(lugar, pais) AS "Lugar",
+       ocurrencia AS "Fecha (UTC)", round(magnitud::numeric, 1) AS "Magnitud",
+       round(profundidad::numeric) AS "Prof. (km)", rango_prof AS "Profundidad", zona AS "Zona"
+FROM ev WHERE periodo = 'actual' AND latitud IS NOT NULL AND magnitud >= 2.5
+ORDER BY magnitud DESC LIMIT 1000
 """,
-        descripcion="Solo aparecen los días con recogida de datos.",
-        ajustes={"graph.dimensions": ["Día", "Periodo"], "graph.metrics": ["Eventos"],
-                 "stackable.stack_type": "stacked", "graph.x_axis.scale": "ordinal",
-                 "graph.x_axis.title_text": "", "graph.y_axis.title_text": "Eventos",
-                 "graph.show_values": True,
-                 "series_settings": {"Ventana actual": {"color": AZUL}, "Antes": {"color": GRIS}}}),
-    "magnitudes": dict(
-        nombre="Magnitudes por tramo", display="bar",
+        descripcion="Terremotos de M ≥ 2,5 de la ventana actual (como mucho los 1.000 más fuertes); los "
+                    "micro saturarían el mapa. Coordenadas extraídas del GeoJSON original.",
+        ajustes={"map.type": "pin", "map.pin_type": "markers",
+                 "map.latitude_column": "Latitud", "map.longitude_column": "Longitud"}),
+    "por_dia": dict(
+        nombre="Eventos por día completo (pulsa un día para filtrar)", display="line",
         sql=BASE + """
+SELECT date_trunc('day', ocurrencia)::date AS "Día", count(*) AS "Eventos"
+FROM ev WHERE ocurrencia < date_trunc('day', corte)   -- el día del corte aún no ha terminado
+GROUP BY 1 ORDER BY 1
+""",
+        descripcion="La línea se corta los días sin recogida de datos (el equipo estaba apagado).",
+        ajustes={"graph.dimensions": ["Día"], "graph.metrics": ["Eventos"],
+                 "graph.x_axis.title_text": "", "graph.y_axis.title_text": "Eventos",
+                 "graph.show_values": False, "line.missing": "none",
+                 "series_settings": {"Eventos": {"color": AZUL, "line.missing": "none",
+                                                 "line.marker_enabled": True}},
+                 "column_settings": {json.dumps(["name", "Día"]): {"date_style": "D/M/YYYY"}}}),
+    "magnitudes": dict(
+        nombre="Distribución de magnitudes", display="bar",
+        sql=BASE_VENTANAS + """
 SELECT floor(magnitud * 2) / 2 AS "Magnitud",
        CASE WHEN magnitud >= {{umbral}} THEN 'Sobre el umbral' ELSE 'Bajo el umbral' END AS "Clase",
        count(*) AS "Eventos"
 FROM ev WHERE periodo = 'actual' AND magnitud IS NOT NULL GROUP BY 1, 2 ORDER BY 1
 """,
-        descripcion="Eventos por tramos de 0,5 de magnitud. En naranja, los que superan el umbral.",
+        descripcion="Histograma en tramos de 0,5. En naranja, los que superan el umbral. "
+                    "Pulsa una barra para ver solo los eventos de esa magnitud o más.",
         ajustes={"graph.dimensions": ["Magnitud", "Clase"], "graph.metrics": ["Eventos"],
                  "stackable.stack_type": "stacked", "graph.x_axis.scale": "ordinal",
-                 "graph.x_axis.title_text": "Magnitud (tramos de 0,5)", "graph.y_axis.title_text": "Eventos",
+                 "graph.x_axis.title_text": "Magnitud (tramos de 0,5)", "graph.y_axis.title_text": "",
                  "series_settings": {"Bajo el umbral": {"color": AZUL}, "Sobre el umbral": {"color": NARANJA}}}),
     "paises": dict(
-        nombre="Eventos por país", display="row",
-        sql=BASE + """
-SELECT pais_nombre AS "País", count(*) AS "Eventos"
-FROM ev WHERE periodo = 'actual' AND pais_nombre <> 'Sin país asignado'
-GROUP BY 1 ORDER BY 2 DESC LIMIT 10
+        nombre="Países y mar (pulsa una barra para filtrar)", display="row",
+        sql=BASE_VENTANAS + """
+SELECT pais AS "País", CASE WHEN pais = 'En el mar' THEN 'En el mar' ELSE 'País' END AS "Tipo",
+       count(*) AS "Eventos"
+FROM ev WHERE periodo = 'actual'
+GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 8
 """,
-        descripcion="Los eventos en el mar u océano ('Sin país asignado') quedan fuera del ranking.",
-        ajustes={"graph.dimensions": ["País"], "graph.metrics": ["Eventos"], "graph.show_values": True,
-                 "series_settings": {"Eventos": {"color": AZUL}}}),
+        descripcion="Ordenado por número de eventos. «En el mar»: terremotos fuera de cualquier país.",
+        ajustes={"graph.dimensions": ["País", "Tipo"], "graph.metrics": ["Eventos"], "graph.show_values": True,
+                 "stackable.stack_type": "stacked", "graph.x_axis.title_text": "", "graph.y_axis.title_text": "",
+                 "series_settings": {"País": {"color": AZUL}, "En el mar": {"color": GRIS}}}),
     "top": dict(
-        nombre="Eventos más fuertes", display="table",
-        sql=BASE + """
-SELECT ev.ocurrencia AS "Fecha (UTC)", round(ev.magnitud::numeric, 1) AS "Magnitud",
-       round(ev.profundidad::numeric) AS "Prof. (km)", coalesce(l.lugar, ev.pais_nombre) AS "Lugar",
-       upper(array_to_string(ev.fuentes, ' + ')) AS "Fuentes"
+        nombre="Los 10 eventos más fuertes", display="table",
+        sql=BASE_VENTANAS + """
+SELECT ocurrencia AS "Fecha (UTC)", round(magnitud::numeric, 1) AS "Mag.",
+       round(profundidad::numeric) AS "Prof. km", coalesce(lugar, pais) AS "Lugar",
+       upper(array_to_string(fuentes, ' + ')) AS "Fuentes"
 FROM ev
-LEFT JOIN LATERAL (
-    SELECT i.lugar FROM fusion.informe i
-    WHERE i.canonico = ev.event_id AND i.lugar IS NOT NULL
-    ORDER BY (i.fuente = 'usgs') DESC LIMIT 1
-) l ON true
-WHERE ev.periodo = 'actual' AND ev.magnitud IS NOT NULL
-ORDER BY ev.magnitud DESC LIMIT 10
+WHERE periodo = 'actual' AND magnitud IS NOT NULL
+ORDER BY magnitud DESC LIMIT 10
 """,
-        ajustes={"column_settings": {json.dumps(["name", "Magnitud"]): {"decimals": 1}}}),
+        ajustes={"column_settings": {json.dumps(["name", "Mag."]): {"decimals": 1},
+                                     json.dumps(["name", "Fecha (UTC)"]): {"date_style": "D/M/YYYY",
+                                                                            "time_enabled": "minutes"}}}),
+    # Pregunta auxiliar (no va en el dashboard): da los valores del desplegable «País».
+    "lista_paises": dict(
+        nombre="Lista de países (auxiliar del filtro)", display="table", auxiliar=True,
+        sql="""
+SELECT DISTINCT CASE WHEN p.codigo IS NULL THEN 'En el mar' ELSE e.pais_nombre END AS "País"
+FROM live.evento_actual e LEFT JOIN ingesta.pais p ON p.codigo = e.pais_codigo
+WHERE NOT e.sintetico ORDER BY 1
+"""),
 }
 
-# Rejilla de 24 columnas: (clave, columna, fila, ancho, alto). Lectura en Z: KPIs arriba.
+# Rejilla de 24 columnas: (clave, columna, fila, ancho, alto). Lectura en Z: KPIs arriba, mapa y
+# evolución en el centro, detalle abajo. 11 filas en total: cabe sin scroll en 1920×1080 a pantalla completa.
 DISENO = [
-    ("eventos", 0, 0, 5, 3), ("mag_max", 5, 0, 5, 3), ("fuertes", 10, 0, 5, 3),
-    ("multifuente", 15, 0, 5, 3), ("disponibilidad", 20, 0, 4, 3),
-    ("por_dia", 0, 3, 14, 7), ("magnitudes", 14, 3, 10, 7),
-    ("paises", 0, 10, 10, 8), ("top", 10, 10, 14, 8),
+    ("eventos", 0, 0, 5, 2), ("mag_max", 5, 0, 5, 2), ("fuertes", 10, 0, 5, 2),
+    ("multifuente", 15, 0, 5, 2), ("disponibilidad", 20, 0, 4, 2),
+    ("mapa", 0, 2, 13, 5), ("por_dia", 13, 2, 11, 5),
+    ("magnitudes", 0, 7, 7, 4), ("paises", 7, 7, 7, 4), ("top", 14, 7, 10, 4),
 ]
+# Filtrado cruzado: al pulsar un elemento del gráfico se rellena un filtro del dashboard.
+CLICS = {"paises": {"p_pais": "País"}, "por_dia": {"p_fecha": "Día"}, "magnitudes": {"p_magnitud_min": "Magnitud"}}
+
+ZONAS = ["En tierra", "En el mar", "América del Norte", "América del Sur", "Asia", "Europa", "Oceanía",
+         "África", "Islas oceánicas", "Antártida"]
+
+
+def lista(valores):
+    return {"values_query_type": "list", "values_source_type": "static-list",
+            "values_source_config": {"values": valores}}
+
 
 PARAMETROS = [
-    {"id": "p_dias", "name": "Ventana (días)", "slug": "dias", "type": "number/=",
-     "sectionId": "number", "default": [7]},
-    {"id": "p_umbral", "name": "Umbral de magnitud", "slug": "umbral", "type": "number/=",
-     "sectionId": "number", "default": [4.5]},
-    {"id": "p_fecha", "name": "Fecha de ocurrencia", "slug": "fecha", "type": "date/range",
-     "sectionId": "date"},
-    {"id": "p_pais", "name": "País", "slug": "pais", "type": "category",
-     "sectionId": "string"},
-    {"id": "p_fuente", "name": "Fuente (usgs/emsc)", "slug": "fuente", "type": "string/=",
-     "sectionId": "string"},
-    {"id": "p_magnitud_min", "name": "Magnitud mínima", "slug": "magnitud_min",
-     "type": "number/>=", "sectionId": "number"},
-    {"id": "p_profundidad_max", "name": "Profundidad máxima (km)", "slug": "profundidad_max",
-     "type": "number/<=", "sectionId": "number"},
+    {"id": "p_dias", "name": "Días", "slug": "dias", "type": "number/=", "sectionId": "number", "default": [7]},
+    {"id": "p_fecha", "name": "Fecha", "slug": "fecha", "type": "date/all-options", "sectionId": "date"},
+    {"id": "p_zona", "name": "Zona", "slug": "zona", "type": "string/=", "sectionId": "string", **lista(ZONAS)},
+    {"id": "p_pais", "name": "País", "slug": "pais", "type": "string/=", "sectionId": "string",
+     "values_query_type": "list"},
+    {"id": "p_fuente", "name": "Fuente", "slug": "fuente", "type": "string/=", "sectionId": "string",
+     **lista(["usgs", "emsc"])},
+    {"id": "p_magnitud_min", "name": "Magnitud mín.", "slug": "magnitud_min", "type": "number/>=",
+     "sectionId": "number"},
+    {"id": "p_profundidad", "name": "Profundidad", "slug": "profundidad", "type": "string/=", "sectionId": "string",
+     **lista(["Superficial", "Intermedio", "Profundo"])},
+    {"id": "p_umbral", "name": "Umbral fuerte", "slug": "umbral", "type": "number/=", "sectionId": "number",
+     "default": [4.5]},
 ]
 VARIABLES = {
-    "dias": {"display-name": "Ventana (días)", "default": "7", "param": "p_dias"},
-    "umbral": {"display-name": "Umbral de magnitud", "default": "4.5", "param": "p_umbral"},
-    "fecha": {"display-name": "Fecha de ocurrencia", "type": "dimension", "field": "ocurrencia",
-              "param": "p_fecha"},
-    "pais": {"display-name": "País", "type": "dimension", "field": "pais_nombre",
-             "param": "p_pais"},
-    "fuente": {"display-name": "Fuente (usgs/emsc)", "type": "text", "required": False,
-               "param": "p_fuente"},
-    "magnitud_min": {"display-name": "Magnitud mínima", "type": "number", "required": False,
+    "dias": {"display-name": "Días", "default": "7", "param": "p_dias"},
+    "umbral": {"display-name": "Umbral fuerte", "default": "4.5", "param": "p_umbral"},
+    "fecha": {"display-name": "Fecha", "type": "dimension", "field": "ocurrencia", "param": "p_fecha"},
+    "zona": {"display-name": "Zona", "type": "text", "required": False, "param": "p_zona"},
+    "pais": {"display-name": "País", "type": "text", "required": False, "param": "p_pais"},
+    "fuente": {"display-name": "Fuente", "type": "text", "required": False, "param": "p_fuente"},
+    "magnitud_min": {"display-name": "Magnitud mín.", "type": "number", "required": False,
                      "param": "p_magnitud_min"},
-    "profundidad_max": {"display-name": "Profundidad máxima (km)", "type": "number",
-                        "required": False, "param": "p_profundidad_max"},
+    "profundidad": {"display-name": "Profundidad", "type": "text", "required": False, "param": "p_profundidad"},
 }
 
 
@@ -364,7 +433,7 @@ def etiquetas(consulta, campos):
             tag = {"id": f"tag-{nombre}", "name": nombre, "display-name": v["display-name"]}
             if v.get("type") == "dimension":
                 tag.update({"type": "dimension", "dimension": ["field", campos[v["field"]], None],
-                            "required": False})
+                            "widget-type": "date/all-options", "required": False})
             else:
                 tag.update({"type": v.get("type", "number"), "required": v.get("required", True)})
                 if "default" in v:
@@ -397,15 +466,15 @@ def crear_dashboard(nombre_fuente, bd, raiz):
         ajustes = dict(p.get("ajustes", {}))
         if p["display"] == "smartscalar":
             ajustes["scalar.field"] = "valor"
-            if p.get("comparar", True):
-                ajustes["scalar.comparisons"] = [{"id": "c1", "type": "previousValue"}]
+            ajustes["scalar.comparisons"] = p.get("comparaciones", [{"id": "c1", "type": "previousValue"}])
             fmt = {}
             if "sufijo" in p:
                 fmt["suffix"] = p["sufijo"]
             if "decimales" in p:
                 fmt["decimals"] = p["decimales"]
-            if fmt:
-                ajustes["column_settings"] = {json.dumps(["name", "valor"]): fmt}
+            ajustes["column_settings"] = {json.dumps(["name", "valor"]): fmt,
+                                          json.dumps(["name", "Fin de la ventana"]): {"date_style": "D/M/YYYY",
+                                                                                      "time_enabled": None}}
         tarjeta = api("POST", "/api/card", {
             "name": p["nombre"], "description": p.get("descripcion"), "display": p["display"],
             "collection_id": col, "visualization_settings": ajustes,
@@ -415,19 +484,34 @@ def crear_dashboard(nombre_fuente, bd, raiz):
         })
         tarjetas[clave] = tarjeta["id"]
 
-    descripcion = ("Explora la actividad sísmica por fecha, país, fuente, magnitud y profundidad. "
-                   "Los indicadores comparan la ventana seleccionada con la anterior.")
-    dash = next((d for d in items(col, "dashboard") if d["name"] == nombre), None) or         api("POST", "/api/dashboard", {"name": nombre, "collection_id": col, "parameters": PARAMETROS})
+    descripcion = ("Para el responsable del observatorio: cuánta actividad hubo, si pasó algo importante y "
+                   "si la recogida de datos funcionó. Los indicadores comparan la ventana con la anterior "
+                   "(y la disponibilidad con su objetivo del 99 %). Filtra por periodo, zona, país, fuente, "
+                   "magnitud y profundidad, o pulsa en los gráficos.")
+    # El desplegable «País» toma sus valores de la pregunta auxiliar.
+    parametros = [dict(p) for p in PARAMETROS]
+    for p in parametros:
+        if p["id"] == "p_pais":
+            p.update({"values_source_type": "card",
+                      "values_source_config": {"card_id": tarjetas["lista_paises"],
+                                               "value_field": ["field", "País", {"base-type": "type/Text"}]}})
+    dash = next((d for d in items(col, "dashboard") if d["name"] == nombre), None) or         api("POST", "/api/dashboard", {"name": nombre, "collection_id": col, "parameters": parametros})
     dashcards = []
     for i, (clave, col_, fila, ancho, alto) in enumerate(DISENO, start=1):
         p = PREGUNTAS[clave]
         mapeos = [{"parameter_id": VARIABLES[v]["param"], "card_id": tarjetas[clave],
                    "target": [("dimension" if VARIABLES[v].get("type") == "dimension" else "variable"),
                               ["template-tag", v]]} for v in etiquetas(p["sql"], campos)]
+        ajustes = {}
+        if clave in CLICS:
+            ajustes["click_behavior"] = {"type": "crossfilter", "parameterMapping": {
+                par: {"id": par, "source": {"type": "column", "id": columna, "name": columna},
+                      "target": {"type": "parameter", "id": par}}
+                for par, columna in CLICS[clave].items()}}
         dashcards.append({"id": -i, "card_id": tarjetas[clave], "col": col_, "row": fila,
                           "size_x": ancho, "size_y": alto, "parameter_mappings": mapeos,
-                          "visualization_settings": {}})
-    api("PUT", f"/api/dashboard/{dash['id']}", {"dashcards": dashcards, "parameters": PARAMETROS,
+                          "visualization_settings": ajustes})
+    api("PUT", f"/api/dashboard/{dash['id']}", {"dashcards": dashcards, "parameters": parametros,
                                                  "width": "full", "description": descripcion})
     for card in previas:
         api("PUT", f"/api/card/{card}", {"archived": True})
