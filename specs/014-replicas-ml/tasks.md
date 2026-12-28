@@ -27,10 +27,10 @@
 
 ## Fase 4 — Panel
 
-- [ ] T14 Bloque de réplicas con aviso, factores y balance, en español e inglés
+- [x] T14 Bloque de réplicas con aviso, factores y balance, en español e inglés
 
 ## Fase 5 — Documentación y verificación
 
 - [x] T15 Ficha del modelo, README en inglés y en español, guion de entrevista
-- [ ] T16 `pytest` y pruebas del panel dentro de sus imágenes; pila real: predicción guardada antes del plazo, reinicio sin duplicados, verificación y retrospectiva
-- [ ] T17 Captura nueva del panel y diagrama de arquitectura con `replicas`
+- [ ] T16 `pytest` y pruebas del panel dentro de sus imágenes; pila real: predicción guardada antes del plazo, reinicio sin duplicados, verificación y retrospectiva. Hecho todo menos una: falta ver en la pila real una predicción `directo` guardada antes del plazo y comprobada a las 30 h
+- [x] T17 Captura nueva del panel y diagrama de arquitectura con `replicas`
