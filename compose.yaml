@@ -3,7 +3,8 @@
 # explorar PostgreSQL desde notebooks:
 #   producer (USGS) ─► eventos.usgs ┐
 #   producer-emsc   ─► eventos.emsc ├─► fusion (Spark) ─► eventos.live ─► consumer ─► postgres ─► api
-#                                                                                         └─► jupyter
+#                                                                                         ├─► jupyter
+#   replicas (014): lee y escribe en postgres la probabilidad de réplica ───────────────────┘
 # Arranque: copiar .env.example a .env, definir POSTGRES_PASSWORD y ejecutar
 # `docker compose up --build -d`. Detalle en el README y en specs/001-esqueleto/.
 #
@@ -12,7 +13,7 @@
 
 name: seismic-observatory
 
-# Imagen Python única para producer, consumer y api: cada servicio solo cambia `command`.
+# Imagen Python única para producer, consumer, api y replicas: cada servicio solo cambia `command`.
 x-backend: &backend
   build: ./backend
   image: observatorio-backend:local
@@ -233,6 +234,26 @@ services:
       DATOS_DESACTUALIZADOS_SEGUNDOS: ${DATOS_DESACTUALIZADOS_SEGUNDOS:-300}
       # La API sirve su /health en el 8000; el healthcheck solo lee HEALTH_PORT.
       HEALTH_PORT: "8000"
+
+  # 014: probabilidad de réplica. Predice cada M >= 5,0 nuevo y comprueba el resultado pasadas 30 h.
+  # Solo usa PostgreSQL. Pasado: `docker compose run --rm replicas python -m observatorio.replicas --retro AAAA-MM-DD`.
+  replicas:
+    <<: *backend
+    command: ["python", "-m", "observatorio.replicas"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-observatorio}
+      POSTGRES_USER: ${POSTGRES_USER:-observatorio}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env: copia .env.example a .env y define una contraseña}"
+      REPLICAS_INTERVALO_SEGUNDOS: ${REPLICAS_INTERVALO_SEGUNDOS:-60}
+      RETRY_INITIAL_SECONDS: ${RETRY_INITIAL_SECONDS:-1}
+      RETRY_FACTOR: ${RETRY_FACTOR:-2}
+      RETRY_MAX_SECONDS: ${RETRY_MAX_SECONDS:-30}
+      HEALTH_PROBE_INTERVAL_SECONDS: ${HEALTH_PROBE_INTERVAL_SECONDS:-5}
+      PROBE_FALLOS_REINICIO: ${PROBE_FALLOS_REINICIO:-3}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HEALTH_PORT: "8081"
 
 volumes:
   kafka_data:

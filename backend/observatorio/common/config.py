@@ -155,6 +155,17 @@ class AjustesApi(AjustesComunes):
         return (self.postgres.password,)
 
 
+@dataclass(frozen=True)
+class AjustesReplicas(AjustesComunes):
+    """Servicio de réplicas (014): solo habla con PostgreSQL."""
+
+    postgres: AjustesPostgres
+    intervalo_segundos: int
+
+    def secretos(self) -> tuple[str, ...]:
+        return (self.postgres.password,)
+
+
 def _comunes(env: Mapping[str, str]) -> dict:
     nivel = _texto(env, "LOG_LEVEL", "INFO").upper()
     if nivel not in _NIVELES_LOG:
@@ -245,6 +256,15 @@ def ajustes_fusion(env: Mapping[str, str] | None = None) -> AjustesFusion:
         trigger_segundos=_entero(env, "FUSION_TRIGGER_SEGUNDOS", 15),
         spark_master=_texto(env, "SPARK_MASTER", "local[2]"),
         jars_dir=_texto(env, "SPARK_JARS_DIR", "/opt/spark-jars"),
+    )
+
+
+def ajustes_replicas(env: Mapping[str, str] | None = None) -> AjustesReplicas:
+    env = os.environ if env is None else env
+    return AjustesReplicas(
+        **_comunes(env),
+        postgres=_postgres(env),
+        intervalo_segundos=_entero(env, "REPLICAS_INTERVALO_SEGUNDOS", 60, 10, 3600),
     )
 
 

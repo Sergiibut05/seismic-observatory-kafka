@@ -1,4 +1,4 @@
-"""API del observatorio: salud, estado y consultas analíticas de solo lectura (features 001 y 005).
+"""API del observatorio: salud, estado y consultas analíticas de solo lectura (features 001, 005 y 014).
 
 Sin documentación pública (`/docs`, `/redoc`, `/openapi.json`), solo `GET` y `OPTIONS`, y errores con
 cuerpo genérico: nada de SQL, rutas ni trazas.
@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from observatorio.api.estado import consultar_estado
 from observatorio.api.filtros import FiltroInvalido
+from observatorio.api.replicas import crear_router_replicas
 from observatorio.api.rutas import ServicioNoDisponible, crear_router
 from observatorio.common.config import AjustesApi
 from observatorio.common.db import Database
@@ -160,4 +161,5 @@ def crear_app(ajustes: AjustesApi, db: Database | None = None, estado: EstadoSal
         return JSONResponse(await consultar_estado(db, umbral_segundos=ajustes.datos_desactualizados_segundos))
 
     app.include_router(crear_router(db))
+    app.include_router(crear_router_replicas(db))
     return app

@@ -34,6 +34,11 @@ services:
       POSTGRES_HOST: postgres-tunnel
       POSTGRES_PORT: "5432"
 
+  replicas:
+    environment:
+      POSTGRES_HOST: postgres-tunnel
+      POSTGRES_PORT: "5432"
+
   postgres-tunnel:
     build: ./scripts/aws-tunnel
     image: observatorio-postgres-tunnel:local

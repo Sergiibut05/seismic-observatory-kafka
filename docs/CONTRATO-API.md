@@ -1,7 +1,7 @@
 # Contrato de la API
 
-> Versión **0.4.0** (feature 013-multifuente; cambio **aditivo** sobre la 0.3.0 de 007-memoria, la
-> 0.2.0 de 005-api y la 0.1.0 de 001-esqueleto: ningún campo anterior cambia). El panel solo debe
+> Versión **0.5.0** (feature 014-replicas-ml; cambio **aditivo** sobre la 0.4.0 de 013-multifuente, la
+> 0.3.0 de 007-memoria, la 0.2.0 de 005-api y la 0.1.0 de 001-esqueleto: ningún campo anterior cambia). El panel solo debe
 > consumir campos definidos en este documento (Constitución II). Resumen en [Cambios](#cambios).
 >
 > Fuente máquina: [specs/001-esqueleto/contracts/api.openapi.yaml](../specs/001-esqueleto/contracts/api.openapi.yaml).
@@ -333,6 +333,80 @@ Con el histórico sin cargar (200, nunca un 0 inventado; el panel muestra «no d
 }
 ```
 
+## `GET /replicas`
+
+**0.5.0.** Probabilidad estimada de que, tras un terremoto de M ≥ 5,0, haya al menos otro de M ≥ 4,5 a ≤ 100 km en las 24 h siguientes. Es una estimación estadística experimental: **no es una alerta ni predice terremotos** (`aviso` va siempre). La emite el servicio `replicas`; la API solo la lee.
+
+Único parámetro: `limite` (1–100, defecto 20); otro valor, repetido o cualquier otro parámetro = 400. Orden: `ocurrencia` descendente y `event_id` ascendente. No admite los filtros comunes.
+
+```json
+{
+  "modelo": { "version": "2026.12-1", "entrenado_hasta": "2022-12-31", "brier": 0.12, "auc": 0.78, "auc_principales": 0.7 },
+  "definicion": { "magnitud_sismo": 5.0, "magnitud_replica": 4.5, "radio_km": 100, "horas": 24 },
+  "aviso": "Estimación estadística experimental. No es una alerta ni predice terremotos.",
+  "predicciones": [
+    {
+      "event_id": "us7000abcd",
+      "ocurrencia": "2026-12-20T12:00:00.000Z",
+      "emitida_en": "2026-12-20T12:09:31.204Z",
+      "vence_en": "2026-12-21T12:00:00.000Z",
+      "origen": "directo",
+      "magnitud": 5.6,
+      "profundidad": 10.0,
+      "latitud": -20.1,
+      "longitud": -70.3,
+      "lugar": "40 km NW of Iquique, Chile",
+      "pais_nombre": "Chile",
+      "principal": true,
+      "probabilidad": 0.31,
+      "factores": [{ "variable": "n_7d", "valor": 3.0, "efecto": 0.8 }],
+      "estado": "pendiente",
+      "magnitud_replica": null
+    }
+  ],
+  "total": 1,
+  "generated_at": "2026-12-20T12:10:00.000Z"
+}
+```
+
+(Cifras de ejemplo, no resultados del modelo.)
+
+| Campo | Descripción |
+| --- | --- |
+| `modelo` | Ficha del modelo vigente (no necesariamente el que emitió cada predicción). `null` si no se puede leer |
+| `origen` | `directo`: emitida como mucho 1 h después del sismo. `retrospectiva`: emitida más tarde o al rellenar el pasado, siempre sin usar nada posterior al sismo |
+| `magnitud`, `profundidad`, `latitud`, `longitud`, `lugar` | Lo que se sabía **al emitirla**: una predicción no se reescribe aunque el sismo se revise. `profundidad` y `lugar` pueden ser `null` |
+| `principal` | `true` si no había otro de magnitud igual o mayor a ≤ 100 km en los 30 días anteriores |
+| `probabilidad` | Entre 0 y 1, con 4 decimales |
+| `factores` | Aporte de cada variable en *log-odds* frente a un sismo medio, de mayor a menor en valor absoluto |
+| `estado` | `pendiente`, `cumplida` (hubo réplica) o `no_cumplida`. Se decide a las 30 h, y solo si hay ingesta correcta posterior a `vence_en` y el catálogo de esas 24 h no tiene huecos: tras un corte de red puede seguir `pendiente` más tiempo |
+| `magnitud_replica` | La mayor de las réplicas; `null` si está pendiente o no hubo |
+| `total` | Predicciones guardadas, no las de la respuesta |
+
+Sin predicciones, o si el servicio aún no ha creado la tabla: `predicciones: []` y `total: 0`. Con la base caída, 503.
+
+## `GET /replicas/resumen`
+
+**0.5.0.** Balance de lo predicho frente a lo ocurrido, separado por `origen`. Sin parámetros (cualquiera = 400).
+
+```json
+{
+  "directo": { "verificadas": 4, "pendientes": 1, "esperadas": 1.2, "observadas": 1, "tasa_esperada": 0.3, "tasa_observada": 0.25, "brier": 0.15 },
+  "retrospectiva": { "verificadas": 0, "pendientes": 0, "esperadas": 0.0, "observadas": 0, "tasa_esperada": null, "tasa_observada": null, "brier": null },
+  "calibracion": [
+    { "desde": 0.0, "hasta": 0.2, "n": 3, "esperada": 0.1, "observada": 0.0 },
+    { "desde": 0.2, "hasta": 0.4, "n": 0, "esperada": null, "observada": null },
+    { "desde": 0.4, "hasta": 0.6, "n": 0, "esperada": null, "observada": null },
+    { "desde": 0.6, "hasta": 0.8, "n": 0, "esperada": null, "observada": null },
+    { "desde": 0.8, "hasta": 1.0, "n": 1, "esperada": 0.9, "observada": 1.0 }
+  ],
+  "generated_at": "2026-12-20T12:10:00.000Z"
+}
+```
+
+- `esperadas` es la suma de las probabilidades de las verificadas y `observadas`, cuántas tuvieron réplica: en un modelo bien calibrado se parecen. Las tasas las dividen entre `verificadas`; con 0 son `null`, igual que `brier` (error cuadrático medio; menos es mejor).
+- `calibracion`: 5 tramos iguales de probabilidad (`desde` inclusivo, `hasta` exclusivo salvo en el último) con los dos orígenes juntos. Los tramos vacíos llevan `n: 0`; sin ninguna verificada, la lista es `[]`.
+
 ## Cambios
 
 | Versión | Feature | Cambio |
@@ -341,6 +415,7 @@ Con el histórico sin cargar (200, nunca un 0 inventado; el panel muestra «no d
 | 0.2.0 | 005-api | Aditivo: `/eventos`, `/eventos/mapa`, `/recuentos/{pais,subregion,hora}`, `/distribuciones/{magnitud,profundidad}`, `/comparacion-historica`; `/status` añade `ultima_ingesta_correcta`, `periodo_consultado`, `datos_desactualizados` y `umbral_datos_desactualizados_segundos` (los campos de la 0.1.0 no cambian); filtros comunes, errores 400/503/500 genéricos y CORS (`GET`/`OPTIONS`, `ngrok-skip-browser-warning`) |
 | 0.4.0 | 013-multifuente | Aditivo: `fuentes` en `eventos[]` y en `properties` del mapa; `/status` añade `ingesta_por_fuente` y `ultima_ingesta_correcta` cuenta también las respuestas 204 (sin eventos) y la ingesta de EMSC. Los `event_id` de eventos que creó EMSC llevan el prefijo `emsc-` |
 | 0.3.0 | 007-memoria | Aditivo (REPRODUCCIÓN en la API): parámetro `modo` (`live` por defecto \| `replay`) en `/eventos`, `/eventos/mapa`, `/recuentos/{pais,subregion,hora}` y `/distribuciones/{magnitud,profundidad}` (7 rutas); `/comparacion-historica` admite `modo=live` y rechaza `replay` con 400 `parametro: modo`; campo `modo` en todas las respuestas (en el mapa, miembro de la `FeatureCollection`); `reproducido_en` en `eventos[]` y en `properties` del mapa (instante UTC en replay, `null` en live); `/status` añade `eventos_replay` (entero o `null`); `/recuentos/hora` en replay ancla la ventana por defecto al último `ocurrencia`. Rutas, `incluir_sinteticos`, errores 503/500, CORS y límites no cambian |
+| 0.5.0 | 014-replicas-ml | Aditivo: `GET /replicas` y `GET /replicas/resumen`. Ninguna ruta ni campo anterior cambia |
 
 ### Tabla de cambios de la 0.3.0
 

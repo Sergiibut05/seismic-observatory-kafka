@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
   title: API del observatorio sísmico
-  version: 0.3.0
+  version: 0.5.0
   description: |
     0.1.0 (feature 001): `/health` y `/status`. 0.2.0 (feature 005, **cambio aditivo**): consultas
     analíticas de solo lectura, `/status` ampliado y CORS. 0.3.0 (feature 007, **cambio aditivo**):
     parámetro `modo` (`live` por defecto o `replay`) en 7 endpoints, campo `modo` en las respuestas,
     `reproducido_en` en los eventos y `eventos_replay` en `/status`. Los campos de 0.1.0 y 0.2.0 no cambian.
+    0.5.0 (feature 014, **cambio aditivo**): `/replicas` y `/replicas/resumen`. Lo añadido en la 0.4.0
+    (feature 013: `fuentes`, `ingesta_por_fuente`) está descrito en `docs/CONTRATO-API.md`.
 
     Todos los endpoints son **públicos** (pueden consultarse a través del túnel) y solo admiten `GET`
     (y `OPTIONS` para CORS); cualquier otro método da 405. Devuelven información agregada o de eventos
@@ -443,6 +445,44 @@ paths:
         "400": { $ref: "#/components/responses/ParametroInvalido" }
         "503": { $ref: "#/components/responses/ServicioNoDisponible" }
         "500": { $ref: "#/components/responses/ErrorInterno" }
+  /replicas:
+    get:
+      operationId: getReplicas
+      summary: Probabilidad de réplica de los terremotos de M ≥ 5,0
+      description: |
+        0.5.0. Probabilidad estimada de que haya al menos otro terremoto de M ≥ 4,5 a ≤ 100 km en las 24 h
+        siguientes. Estimación estadística experimental: no es una alerta. Orden `ocurrencia` descendente.
+        Una predicción no se reescribe aunque el sismo se revise. No admite los filtros comunes. Sin
+        predicciones (o sin tabla): lista vacía y `total: 0`.
+      parameters:
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Últimas predicciones y ficha del modelo vigente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Replicas" }
+        "400": { $ref: "#/components/responses/ParametroInvalido" }
+        "503": { $ref: "#/components/responses/ServicioNoDisponible" }
+        "500": { $ref: "#/components/responses/ErrorInterno" }
+  /replicas/resumen:
+    get:
+      operationId: getReplicasResumen
+      summary: Balance de lo predicho frente a lo ocurrido
+      description: |
+        0.5.0. Predicciones verificadas y pendientes por origen, y calibración en 5 tramos con los dos
+        orígenes juntos (`[]` si no hay ninguna verificada). Sin parámetros.
+      responses:
+        "200":
+          description: Balance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReplicasResumen" }
+        "400": { $ref: "#/components/responses/ParametroInvalido" }
+        "503": { $ref: "#/components/responses/ServicioNoDisponible" }
+        "500": { $ref: "#/components/responses/ErrorInterno" }
 components:
   parameters:
     desde:
@@ -791,6 +831,106 @@ components:
             subregion: { type: [string, "null"] }
         aviso: { type: string, description: Siempre presente; el último periodo puede estar incompleto }
         generated_at: { type: string, format: date-time }
+    Replicas:
+      type: object
+      additionalProperties: false
+      required: [modelo, definicion, aviso, predicciones, total, generated_at]
+      properties:
+        modelo:
+          type: [object, "null"]
+          description: Ficha del modelo vigente; `null` si no se puede leer
+          additionalProperties: false
+          required: [version, entrenado_hasta, brier, auc, auc_principales]
+          properties:
+            version: { type: string }
+            entrenado_hasta: { type: string, format: date }
+            brier: { type: [number, "null"] }
+            auc: { type: [number, "null"] }
+            auc_principales: { type: [number, "null"] }
+        definicion:
+          type: object
+          additionalProperties: false
+          required: [magnitud_sismo, magnitud_replica, radio_km, horas]
+          properties:
+            magnitud_sismo: { type: number, const: 5.0 }
+            magnitud_replica: { type: number, const: 4.5 }
+            radio_km: { type: integer, const: 100 }
+            horas: { type: integer, const: 24 }
+        aviso: { type: string, description: Siempre presente }
+        predicciones:
+          type: array
+          items: { $ref: "#/components/schemas/PrediccionReplica" }
+        total: { type: integer, minimum: 0, description: "Predicciones guardadas, no las de la respuesta" }
+        generated_at: { type: string, format: date-time }
+    PrediccionReplica:
+      type: object
+      additionalProperties: false
+      required:
+        [event_id, ocurrencia, emitida_en, vence_en, origen, magnitud, profundidad, latitud, longitud, lugar,
+         pais_nombre, principal, probabilidad, factores, estado, magnitud_replica]
+      properties:
+        event_id: { type: string }
+        ocurrencia: { type: string, format: date-time }
+        emitida_en: { type: string, format: date-time }
+        vence_en: { type: string, format: date-time, description: "`ocurrencia` + 24 h" }
+        origen:
+          type: string
+          enum: [directo, retrospectiva]
+          description: "`directo` = emitida como mucho 1 h después del sismo"
+        magnitud: { type: number, description: La conocida al emitir la predicción }
+        profundidad: { type: [number, "null"] }
+        latitud: { type: number }
+        longitud: { type: number }
+        lugar: { type: [string, "null"] }
+        pais_nombre: { type: string }
+        principal: { type: boolean, description: "Sin otro de magnitud igual o mayor a ≤ 100 km en los 30 días previos" }
+        probabilidad: { type: number, minimum: 0, maximum: 1 }
+        factores:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [variable, valor, efecto]
+            properties:
+              variable: { type: string }
+              valor: { type: number }
+              efecto: { type: number, description: Aporte en log-odds frente a un sismo medio }
+        estado: { type: string, enum: [pendiente, cumplida, no_cumplida] }
+        magnitud_replica: { type: [number, "null"], description: La mayor de las réplicas }
+    ReplicasResumen:
+      type: object
+      additionalProperties: false
+      required: [directo, retrospectiva, calibracion, generated_at]
+      properties:
+        directo: { $ref: "#/components/schemas/BalanceReplicas" }
+        retrospectiva: { $ref: "#/components/schemas/BalanceReplicas" }
+        calibracion:
+          type: array
+          description: Los 5 tramos (también los vacíos) o `[]` si no hay ninguna verificada
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [desde, hasta, n, esperada, observada]
+            properties:
+              desde: { type: number }
+              hasta: { type: number }
+              n: { type: integer, minimum: 0 }
+              esperada: { type: [number, "null"] }
+              observada: { type: [number, "null"] }
+        generated_at: { type: string, format: date-time }
+    BalanceReplicas:
+      type: object
+      additionalProperties: false
+      required: [verificadas, pendientes, esperadas, observadas, tasa_esperada, tasa_observada, brier]
+      properties:
+        verificadas: { type: integer, minimum: 0 }
+        pendientes: { type: integer, minimum: 0 }
+        esperadas: { type: number, description: Suma de las probabilidades de las verificadas }
+        observadas: { type: integer, minimum: 0, description: Verificadas en las que hubo réplica }
+        tasa_esperada: { type: [number, "null"] }
+        tasa_observada: { type: [number, "null"] }
+        brier: { type: [number, "null"] }
     ErrorParametro:
       type: object
       additionalProperties: false
