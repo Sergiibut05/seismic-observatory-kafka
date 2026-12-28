@@ -253,10 +253,10 @@ semana: cuánta actividad hubo, si pasó algo importante y dónde, y si la recog
   Tiene filtros de días, fecha, zona, país, fuente, magnitud, profundidad y umbral, y al pulsar un día, un país o una
   magnitud se filtra el cuadro entero. El script lo crea o lo actualiza sin cambiar su URL.
 
-**Datos.** Los dos leen de Supabase, no del PostgreSQL local. Es una copia **puntual** que no se actualiza sola: la
-última carga cubre del 10 de junio al 10 de diciembre de 2026 (125.601 eventos), y la ventana de 7 días se cuenta
-desde el último evento copiado. Para ponerla al día, ver
-[Copiar los datos a Supabase](#operaciones-habituales).
+**Datos.** Los dos leen de Supabase, no del PostgreSQL local. Tiene
+los terremotos desde el 10 de junio de 2026 y se actualiza una vez al día, de madrugada; la ventana de 7 días se cuenta
+desde el último evento copiado. Metabase muestra los datos nuevos solo; el notebook, al volver a ejecutarlo. Para
+copiarlos a mano, ver [Copiar los datos a Supabase](#operaciones-habituales).
 
 **Duplicados.** El USGS publica a veces el mismo terremoto con ids de redes distintas. Los dos cuadros los descartan con
 el criterio de la fusión (≤ 30 s y unos 100 km) y se quedan con el que tiene más fuentes.
@@ -340,14 +340,15 @@ Los originales de cada tramo quedan en `data/relleno/<fuente>/`.
 
 [scripts/copiar_a_supabase.py](scripts/copiar_a_supabase.py) copia del PostgreSQL local los eventos y las consultas que
 Supabase aún no tiene. Solo añade: no borra ni modifica lo que ya hay, y se puede repetir. Con `--seco` cuenta sin
-escribir. Usa la imagen de Jupyter y la `SUPABASE_DB_URL` de `.env`:
+escribir, y sin `--desde` sigue desde la última copia. En el portátil lo lanza un temporizador de systemd cada día a las
+05:00. Usa la imagen de Jupyter y la `SUPABASE_DB_URL` de `.env`:
 
 ```bash
 CLAVE=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
 docker run --rm --network seismic-observatory_default --env-file .env \
   -e LOCAL_DB_URL="postgresql://observatorio:$CLAVE@postgres:5432/observatorio" \
   -v ./scripts:/scripts:ro observatorio-jupyter:local \
-  python /scripts/copiar_a_supabase.py --desde 2026-06-10
+  python /scripts/copiar_a_supabase.py
 ```
 </details>
 

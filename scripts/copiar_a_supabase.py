@@ -15,16 +15,21 @@ Uso (desde la raíz del repo, con el stack de compose.yaml levantado):
         -e LOCAL_DB_URL="postgresql://observatorio:<clave>@postgres:5432/observatorio" \
         -v ./scripts:/scripts:ro observatorio-jupyter:local \
         python /scripts/copiar_a_supabase.py [--desde 2026-06-10] [--seco]
+
+Sin `--desde` copia desde el último evento que tiene Supabase, con unos días de margen para los que
+llegaron tarde. Así cada pasada descarga poco, y si el equipo estuvo apagado recupera lo pendiente.
 """
 
 import argparse
 import os
 import time
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 from psycopg.types.json import Jsonb
 
 LOTE = 2000
+MARGEN = timedelta(days=3)  # sin --desde, cuánto se retrocede desde el último evento copiado
 COLS_EVENTO = ["event_id", "updated", "ocurrencia", "magnitud", "profundidad", "longitud", "latitud",
                "pais_codigo", "pais_nombre", "source", "mode", "sintetico", "ingested_at", "processed_at", "fuentes"]
 COLS_VERSION = ["event_id", "updated", "schema_version", "source", "mode", "sintetico", "ingested_at",
@@ -47,7 +52,7 @@ def informes(event_id: str, original) -> set[tuple[str, str]]:
 
 def main():
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    args.add_argument("--desde", default="1970-01-01", help="solo eventos ocurridos desde esta fecha (UTC)")
+    args.add_argument("--desde", help="solo lo ocurrido desde esta fecha (UTC); por defecto, desde la última copia")
     args.add_argument("--seco", action="store_true", help="cuenta lo que copiaría, sin escribir nada")
     a = args.parse_args()
     t0 = time.monotonic()
@@ -55,14 +60,25 @@ def main():
     local = psycopg.connect(os.environ["LOCAL_DB_URL"], connect_timeout=15)
     remoto = psycopg.connect(os.environ["SUPABASE_DB_URL"], sslmode="require", connect_timeout=15)
 
-    # ── Lo que ya tiene Supabase ──────────────────────────────────────
+    if a.desde:
+        desde = datetime.fromisoformat(a.desde)
+        desde = desde if desde.tzinfo else desde.replace(tzinfo=timezone.utc)
+    else:
+        ultimo = remoto.execute("SELECT max(ocurrencia) FROM live.evento_actual WHERE NOT sintetico").fetchone()[0]
+        desde = ultimo - MARGEN if ultimo else datetime(1970, 1, 1, tzinfo=timezone.utc)
+    print(f"Copiando lo ocurrido desde {desde:%Y-%m-%d %H:%M} UTC.", flush=True)
+
+    # ── Lo que ya tiene Supabase en ese periodo ───────────────────────
+    # Un día más de margen: la hora de un terremoto puede cambiar un poco entre revisiones.
+    desde_remoto = desde - timedelta(days=1)
     ids_remotos, informes_remotos = set(), set()
     for event_id, original in remoto.execute(
             "SELECT e.event_id, v.original FROM live.evento_actual e "
-            "LEFT JOIN live.versiones_evento v ON v.event_id = e.event_id AND v.updated = e.updated"):
+            "LEFT JOIN live.versiones_evento v ON v.event_id = e.event_id AND v.updated = e.updated "
+            "WHERE e.ocurrencia >= %s", (desde_remoto,)):
         ids_remotos.add(event_id)
         informes_remotos |= informes(event_id, original)
-    print(f"Supabase tiene {len(ids_remotos)} eventos.", flush=True)
+    print(f"Supabase ya tiene {len(ids_remotos)} eventos de ese periodo.", flush=True)
 
     # ── Eventos y su versión vigente, por lotes ───────────────────────
     sel = ", ".join([f"e.{c}" for c in COLS_EVENTO] + [f"v.{c} AS v_{c}" for c in COLS_VERSION])
@@ -72,7 +88,7 @@ def main():
         cur.execute(f"""
             SELECT {sel} FROM live.evento_actual e
             JOIN live.versiones_evento v ON v.event_id = e.event_id AND v.updated = e.updated
-            WHERE NOT e.sintetico AND e.ocurrencia >= %s ORDER BY e.ocurrencia""", (a.desde,))
+            WHERE NOT e.sintetico AND e.ocurrencia >= %s ORDER BY e.ocurrencia""", (desde,))
         while filas := cur.fetchmany(LOTE):
             nuevos = []
             for fila in filas:
@@ -95,9 +111,10 @@ def main():
             print(f"  eventos: {copiados} copiados, {repetidos} ya estaban ({time.monotonic() - t0:.0f} s)", flush=True)
 
     # ── Consultas a los feeds ─────────────────────────────────────────
-    ya = set(remoto.execute("SELECT fuente, acabada_en FROM ingesta.consultas").fetchall())
+    ya = set(remoto.execute("SELECT fuente, acabada_en FROM ingesta.consultas WHERE acabada_en >= %s",
+                            (desde,)).fetchall())
     consultas = [c for c in local.execute(f"SELECT {', '.join(COLS_CONSULTA)} FROM ingesta.consultas "
-                                          "WHERE acabada_en IS NOT NULL")
+                                          "WHERE acabada_en >= %s", (desde,))
                  if (c[-1], c[1]) not in ya]
     if consultas and not a.seco:
         with remoto.transaction(), remoto.cursor() as w:
