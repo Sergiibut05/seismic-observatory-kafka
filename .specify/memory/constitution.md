@@ -6,7 +6,8 @@
 Productor, Kafka, consumidor, PostgreSQL y API MUST ser servicios separados de
 `compose.yaml` que arrancan juntos con `docker compose up --build -d` desde un
 clon limpio. Desde la 3.0.0 hay un productor por fuente de datos y un servicio
-de fusión (Spark); los cinco servicios del enunciado MUST seguir existiendo. Los servicios Python MUST
+de fusión (Spark), y desde la 4.0.0 un servicio que estima réplicas (principio IX);
+los cinco servicios del enunciado MUST seguir existiendo. Los servicios Python MUST
 construirse desde una imagen reproducible con dependencias fijadas; MAY
 compartir imagen con comandos de inicio distintos. Cada servicio MUST declarar
 healthcheck, y quien dependa de Kafka o PostgreSQL MUST reintentar la conexión
@@ -91,13 +92,45 @@ ngrok.
 ### VIII. Simplicidad y evidencia
 La pila MUST limitarse a lo que exige `docs/ENUNCIADO.md` más las ampliaciones
 justificadas en un `research.md`. Spark (PySpark, Structured Streaming) está
-admitido para fusionar fuentes (feature 013); Flink, Kubernetes y el aprendizaje
-automático siguen fuera. Una dependencia, servicio o abstracción
+admitido para fusionar fuentes (feature 013) y el aprendizaje automático, solo
+para la feature 014 y con las condiciones del principio IX; Flink, Kubernetes y
+cualquier otro uso de aprendizaje automático siguen fuera. Una dependencia, servicio o abstracción
 adicional MUST justificarse en el `research.md` de la feature. Cada feature
 MUST cerrar con evidencia verificable (tests, consultas, capturas o logs)
 ligada a las pruebas de aceptación del apartado 11 del enunciado. Toda
 afirmación analítica MUST citar cifras, filtros y periodo, comparar muestras
-equivalentes y MUST NOT presentarse como predicción ni evaluación de riesgo.
+equivalentes y MUST NOT presentarse como predicción ni evaluación de riesgo. La
+única salida del proyecto que estima algo futuro es la del principio IX, y no es
+una afirmación analítica: no se deduce de las estadísticas descriptivas ni las
+modifica.
+
+### IX. Aprendizaje automático acotado, evaluado y separado
+El único uso admitido es la feature 014: estimar la probabilidad de que un
+terremoto de M ≥ 5,0 vaya seguido de otro de M ≥ 4,5 a ≤ 100 km en 24 h. El
+enunciado (apartado 2) no exige aprendizaje automático, así que es una
+ampliación: quitarla MUST NOT afectar a ningún requisito del enunciado.
+Condiciones, todas obligatorias:
+
+- **Experimental y etiquetado.** API y panel MUST acompañar cada probabilidad de
+  un aviso que diga que es una estimación estadística experimental.
+- **Nunca alerta ni evaluación de riesgo.** MUST NOT generar avisos, niveles de
+  peligro ni recomendaciones, ni afirmar que un terremoto va a ocurrir o no.
+- **Evaluado por fecha.** Entrenamiento, validación y prueba MUST separarse por
+  fecha, en ese orden y nunca al azar. Ninguna variable MUST usar datos
+  posteriores al sismo evaluado. El periodo de prueba MUST NOT usarse para elegir
+  ni calibrar el modelo.
+- **Comparado con una referencia.** Las métricas MUST publicarse junto a las de
+  referencias más simples, con los mismos datos, y también solo para sismos
+  principales. Si una referencia gana al modelo servido, MUST decirse.
+- **Predicción antes que resultado.** En directo, la probabilidad MUST guardarse
+  antes de conocer el resultado, con su hora y la versión del modelo, y MUST NOT
+  reescribirse. Lo calculado después MUST marcarse `retrospectiva` y contarse
+  aparte en el balance.
+- **Separado de lo descriptivo.** Las predicciones MUST vivir en su propio
+  esquema (`ml`), que solo escribe su servicio, y en rutas de la API y un bloque del panel
+  propios. MUST NOT entrar en los recuentos, las distribuciones, la comparación
+  histórica ni las conclusiones que pide el apartado 8 del enunciado, y ese
+  análisis MUST seguir sin presentarse como predicción.
 
 ## Restricciones de plataforma
 
@@ -134,7 +167,9 @@ equivalentes y MUST NOT presentarse como predicción ni evaluación de riesgo.
   Docker Compose y sus pruebas MUST pasar.
 - Las decisiones técnicas relevantes MUST registrarse en el `research.md` de la
   feature con alternativas descartadas, para poder defenderlas individualmente.
-- Documentación, mensajes de commit y comentarios en español.
+- Documentación, mensajes de commit y comentarios en español. Excepción:
+  `README.md`, la portada del repositorio, va en inglés; la guía completa en
+  español es `README.es.md` y las dos MUST enlazarse.
 
 ## Governance
 
@@ -149,10 +184,17 @@ comando, contrato versionado, idempotencia probada, cuarentena con motivo,
 aislamiento de replay, ausencia de secretos y ausencia de complejidad no
 justificada.
 
-**Version**: 3.0.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-11-14
+**Version**: 4.0.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-12-28
 
 ### Historial de enmiendas
 
+- **4.0.0 (2026-12-28, feature 014)**. MAJOR: redefine VIII, que excluía el aprendizaje
+  automático, y añade IX, que lo admite solo para la feature 014 y con condiciones. Amplía I (el
+  servicio `replicas`) y permite la portada en inglés. Motivo: el autor quiere añadir al proyecto un modelo que
+  aproveche los datos que ya recoge y que pueda comprobarse con terremotos nuevos. El enunciado no exige
+  aprendizaje automático, pero tampoco lo prohíbe; lo que prohíbe (apartado 8) es presentar las
+  estadísticas descriptivas como predicción o evaluación de riesgo, y eso no cambia: por
+  eso el modelo va separado, etiquetado y evaluado aparte.
 - **3.0.0 (2026-11-14, feature 013)**. MAJOR: redefine II (dos contratos: de fuente v1 y
   fusionado v2; la clave de `eventos.live` pasa a ser el id canónico) y VIII (Spark admitido
   para la fusión). Amplía I (un productor por fuente y servicio de fusión), III (fusión

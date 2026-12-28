@@ -9,8 +9,11 @@ alwaysApply: true
   Si una petición contradice alguno de los dos, avisa antes de implementarla.
 - Stack fijo: producer, consumer y api en Python 3.12 (aiokafka, FastAPI);
   Kafka 4.1 KRaft; PostgreSQL; panel Angular + Leaflet en Netlify; ngrok solo
-  para la API. Desde la 013, PySpark para fusionar fuentes; nada de Flink, Kubernetes ni ML.
-- Cinco servicios en `compose.yaml`, una imagen Python compartida en `backend/`.
+  para la API. Desde la 013, PySpark para fusionar fuentes; nada de Flink ni Kubernetes.
+- Aprendizaje automático: solo la feature 014 (probabilidad de réplica), con las condiciones del principio IX
+  de la constitución. Ningún otro uso.
+- Los cinco servicios del enunciado siguen en `compose.yaml`, más `producer-emsc`, `fusion`, `jupyter` y `replicas`;
+  una imagen Python compartida en `backend/` (la fusión y Jupyter tienen la suya).
   Dentro de Compose usa nombres de servicio (`kafka:19092`, `postgres:5432`), nunca `localhost`.
 - Trabajo por features de Spec Kit en `specs/NNN-nombre/`, una rama por feature.
   No escribas código de una feature sin `spec.md`, `plan.md` y `tasks.md`.
@@ -27,11 +30,14 @@ alwaysApply: true
 - País por punto en polígono (EPSG:4326, `ADM0_A3`), nunca parseando `place`. Sin coincidencia: «Sin país asignado».
 - Nulos no se rellenan con 0. Lo que no se puede tratar va a cuarentena con motivo.
 - Replay: topic y esquema propios, etiqueta «REPRODUCCIÓN», tiempo original + tiempo de reproducción.
+- Réplicas (014): la probabilidad se guarda antes de saber el resultado y no se reescribe; `directo` y `retrospectiva`
+  se cuentan aparte. Partición por fecha, nunca aleatoria; ninguna variable mira después del sismo.
+- Réplicas (014): siempre con su aviso («estimación experimental, no es una alerta») y fuera de los recuentos y conclusiones descriptivas.
 - Tiempos USGS en ms epoch: guardar en UTC (`timestamptz`), separando ocurrencia, `updated` e ingesta.
 
 ## Convenciones
 
-- Español en documentación, commits, logs y comentarios.
+- Español en documentación, commits, logs y comentarios. Única excepción: `README.md` (portada en inglés); la guía completa es `README.es.md`.
 - Logs con formato `clave=valor` (`service=producer result=publicado event_id=us7000abcd updated=...`);
   valores de `result` en español: publicado, persistido, omitido, rechazado, error.
 - Sin secretos en Git ni en Angular: solo `.env.example` sin credenciales.

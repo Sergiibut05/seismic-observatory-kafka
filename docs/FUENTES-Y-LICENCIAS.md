@@ -12,6 +12,7 @@ que no se ha usado: este proyecto construye su propio registro.
 | USGS FDSN Event Web Service | Histórico 2025, magnitud ≥ 4, `eventtype=earthquake` (feature 004) | <https://earthquake.usgs.gov/fdsnws/event/1/> | Dominio público (EE. UU.). Las consultas se registran en el manifiesto del histórico. |
 | EMSC (Euro-Mediterranean Seismological Centre): FDSN Event Web Service | Segunda fuente (feature 013): ventana de 26 h consultada cada 60 s por `producer-emsc`, y relleno de 2025–2026 con magnitud ≥ 2,5 | <https://www.seismicportal.eu/fdsnws/event/1/> | CC BY 4.0. Se cita «Fuente: EMSC» en el panel (atribución del mapa) y aquí. |
 | USGS FDSN Event Web Service (relleno) | Relleno de 2025–2026 con magnitud ≥ 2,5 (feature 013) | <https://earthquake.usgs.gov/fdsnws/event/1/> | Dominio público (EE. UU.). |
+| USGS FDSN Event Web Service (entrenamiento) | Catálogo 2001–2025 con magnitud ≥ 4,5 para el modelo de réplicas (feature 014) | <https://earthquake.usgs.gov/fdsnws/event/1/> | Dominio público (EE. UU.). |
 | Natural Earth: Admin 0 Countries 1:50m | Catálogo geográfico: punto en polígono en `consumer` y fronteras del mapa | Etiqueta `v5.1.2` de [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) | Dominio público. «Made with Natural Earth». |
 
 ## Catálogo geográfico entregado en el repositorio

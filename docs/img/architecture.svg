@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="1000" height="480" role="img" aria-labelledby="t d">
   <title id="t">Seismic Activity Observatory: data flow</title>
-  <desc id="d">Two sources, USGS and EMSC, each with its own producer and Kafka topic. A PySpark fusion service merges reports of the same earthquake and writes to eventos.live; from there the consumer, PostgreSQL, the API, the ngrok tunnel and the Angular panel. The 2025-2026 backfill feeds the source topics; the replay and the Natural Earth country catalogue join the consumer. Animated dots represent messages.</desc>
+  <desc id="d">Two sources, USGS and EMSC, each with its own producer and Kafka topic. A PySpark fusion service merges reports of the same earthquake and writes to eventos.live; from there the consumer, PostgreSQL, the API, the ngrok tunnel and the Angular panel. The 2025-2026 backfill feeds the source topics; the replay and the Natural Earth country catalogue join the consumer. Animated dots represent messages. A separate service reads PostgreSQL, stores the probability of an aftershock and checks it later.</desc>
   <style>
     .bg { fill: #0d1b2a; }
     .box { fill: #132a40; stroke: #3c5a74; stroke-width: 1.5; }
@@ -40,6 +40,8 @@
   <path class="wire side" d="M270 282 H370 V256"/>
   <path class="wire side" d="M75 410 V380"/>
   <path class="wire geo" d="M150 430 H105 V380"/>
+  <path class="wire" d="M250 380 V396 H335 V410"/>
+  <path class="flow" d="M250 380 V396 H335 V410"/>
 
   <!-- fuentes y productores -->
   <g>
@@ -142,6 +144,12 @@
     <rect class="box side" x="150" y="410" width="110" height="44" rx="10"/>
     <text class="name" x="205" y="429" style="font-size:12px">Natural Earth</text>
     <text class="cap" x="205" y="444">242 countries</text>
+  </g>
+
+  <g>
+    <rect class="box hi" x="280" y="410" width="110" height="44" rx="10"/>
+    <text class="name" x="335" y="429" style="font-size:12px">replicas</text>
+    <text class="cap" x="335" y="444">estimate, then check</text>
   </g>
 
   <!-- mensajes -->
