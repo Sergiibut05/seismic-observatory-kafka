@@ -23,7 +23,11 @@ const RUTAS_RONDA = [
   '/distribuciones/magnitud',
   '/distribuciones/profundidad',
   '/comparacion-historica',
+  '/replicas',
+  '/replicas/resumen',
 ];
+/** Solo existen en directo: en REPRODUCCIÓN no se piden. */
+const SOLO_DIRECTO = ['/comparacion-historica', '/replicas', '/replicas/resumen'];
 
 let ahora = Date.parse('2026-11-02T16:00:00.000Z');
 
@@ -70,7 +74,7 @@ describe('PanelDatosService', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it('una ronda = 9 GET, uno por bloque, con la cabecera de ngrok', async () => {
+  it('una ronda = 11 GET, uno por bloque, con la cabecera de ngrok', async () => {
     const { http, datos } = await preparar();
     const ronda = datos.rondaCompleta();
     const pendientes = http.match(() => true);
@@ -217,7 +221,7 @@ describe('PanelDatosService', () => {
     const pendientes = http.match(() => true);
     expect(pendientes.length).toBe(8);
     expect(pendientes.map(ruta).sort()).toEqual(
-      RUTAS_RONDA.filter((r) => r !== '/comparacion-historica').sort(),
+      RUTAS_RONDA.filter((r) => !SOLO_DIRECTO.includes(r)).sort(),
     );
     for (const r of pendientes) {
       if (ruta(r) === '/status') expect(r.request.url).toBe(`${BASE}/status`);
@@ -259,11 +263,11 @@ describe('PanelDatosService', () => {
     store.fijarSinteticos(true);
     const ronda = datos.rondaCompleta();
     const pendientes = http.match(() => true);
-    expect(pendientes.length).toBe(9);
+    expect(pendientes.length).toBe(11);
     const con = pendientes.filter((r) => r.request.url.includes('incluir_sinteticos=true'));
     expect(con.length).toBe(7);
     expect(con.map(ruta).sort()).toEqual(
-      RUTAS_RONDA.filter((r) => r !== '/comparacion-historica' && r !== '/status').sort(),
+      RUTAS_RONDA.filter((r) => !SOLO_DIRECTO.includes(r) && r !== '/status').sort(),
     );
     const comparacion = pendientes.find((r) => ruta(r) === '/comparacion-historica')!;
     expect(comparacion.request.url).toBe(`${BASE}/comparacion-historica`);
@@ -381,10 +385,10 @@ describe('RefrescoService', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
 
-  it('arranque: 1 ronda (9 GET) + 2 de opciones; luego 1 ronda cada 60 s', async () => {
+  it('arranque: 1 ronda (11 GET) + 2 de opciones; luego 1 ronda cada 60 s', async () => {
     const { http } = await arrancar();
     const inicial = rutasPendientes(http);
-    expect(inicial.length).toBe(11);
+    expect(inicial.length).toBe(13);
     inicial.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
 
@@ -397,7 +401,7 @@ describe('RefrescoService', () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it('un cambio de filtros (tras 400 ms) = exactamente 1 ronda de 9 GET', async () => {
+  it('un cambio de filtros (tras 400 ms) = exactamente 1 ronda de 11 GET', async () => {
     const { http, store } = await arrancar();
     rutasPendientes(http).forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -410,10 +414,12 @@ describe('RefrescoService', () => {
     await vi.advanceTimersByTimeAsync(1);
     TestBed.tick();
     const ronda = rutasPendientes(http);
-    expect(ronda.length).toBe(9);
-    expect(ronda.every((r) => r.request.url.includes('magnitud_min=4.5') || ruta(r) === '/status')).toBe(
-      true,
-    );
+    expect(ronda.length).toBe(11);
+    // Ni `/status` ni las réplicas dependen de los filtros.
+    const sinFiltros = ['/status', '/replicas', '/replicas/resumen'];
+    for (const r of ronda) {
+      expect(r.request.url.includes('magnitud_min=4.5'), ruta(r)).toBe(!sinFiltros.includes(ruta(r)));
+    }
     ronda.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -507,14 +513,14 @@ describe('RefrescoService', () => {
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(0);
     const pendientes = rutasPendientes(http);
-    expect(pendientes.length).toBe(11);
+    expect(pendientes.length).toBe(13);
     expect(conteo(pendientes)['/comparacion-historica']).toBe(1);
     expect(pendientes.some((r) => r.request.url.includes('modo'))).toBe(false);
     pendientes.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it('el interruptor de sintéticos dispara una ronda de 9 GET; la comparación no lo lleva', async () => {
+  it('el interruptor de sintéticos dispara una ronda de 11 GET; la comparación no lo lleva', async () => {
     const { http, store } = await arrancar();
     rutasPendientes(http).forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -523,13 +529,13 @@ describe('RefrescoService', () => {
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(0);
     const pendientes = rutasPendientes(http);
-    expect(pendientes.length).toBe(11);
+    expect(pendientes.length).toBe(13);
     const comparacion = pendientes.filter((r) => ruta(r) === '/comparacion-historica');
     expect(comparacion.length).toBe(1);
     expect(comparacion[0].request.url).toBe(`${BASE}/comparacion-historica`);
     expect(
       pendientes
-        .filter((r) => !['/status', '/comparacion-historica'].includes(ruta(r)))
+        .filter((r) => !['/status', ...SOLO_DIRECTO].includes(ruta(r)))
         .every((r) => r.request.url.includes('incluir_sinteticos=true')),
     ).toBe(true);
     pendientes.forEach((r) => r.flush({}));

@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { I18nService } from '../../i18n/i18n.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
 import { PanelUiStore } from '../../nucleo/panel-ui.store';
 import { TrozoFrase, trozosFrase } from '../../puro/frase-filtros';
@@ -17,12 +18,21 @@ export class FraseFiltros {
   protected readonly ui = inject(PanelUiStore);
   protected readonly i18n = inject(I18nService);
 
+  /** 014: con datos guardados no hay pluma en marcha ni pone «En directo». */
+  protected readonly sinConexion = inject(InstantaneaService).activa;
+
   protected readonly trozos = computed<TrozoFrase[]>(() => {
     const pais = this.store.aplicados().pais;
     const nombre = this.datos
       .opcionesPais()
       .datos?.categorias.find((c) => c.codigo === pais)?.nombre;
-    return trozosFrase(this.store.vista(), this.store.aplicados(), this.i18n.t(), nombre);
+    return trozosFrase(
+      this.store.vista(),
+      this.store.aplicados(),
+      this.i18n.t(),
+      nombre,
+      this.sinConexion(),
+    );
   });
 
   protected readonly esReplay = computed(() => this.store.vista().modo === 'replay');

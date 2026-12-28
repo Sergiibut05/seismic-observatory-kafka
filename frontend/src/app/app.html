@@ -6,7 +6,11 @@
     <div class="cabecera__interior">
       <div class="cabecera__marca">
         <h1>{{ i18n.tr('cabecera.titulo') }}</h1>
-        @if (vista().modo === 'replay') {
+        @if (guardadosEl(); as fecha) {
+          <p class="cabecera__replay">
+            {{ i18n.tr('cabecera.instantanea', { fecha: i18n.instante(fecha) }) }}
+          </p>
+        } @else if (vista().modo === 'replay') {
           <p class="cabecera__replay">{{ i18n.tr('cabecera.replay') }}</p>
         } @else {
           <p>{{ i18n.tr('cabecera.directo') }}</p>
@@ -47,9 +51,10 @@
     </div>
   </header>
 
+  <app-aviso-instantanea />
   <app-vista-datos />
 
-  <!-- El orden del DOM es el orden de tabulación: filtros → mapa → tabla → gráficos. -->
+  <!-- El orden del DOM es el orden de tabulación: filtros → mapa → réplicas → tabla → gráficos. -->
   <main
     id="contenido"
     class="rejilla"
@@ -72,6 +77,7 @@
     <app-superficies class="area-superficies" />
     <app-filtros class="area-filtros" />
     <app-mapa class="area-mapa" />
+    <app-replicas class="area-replicas" />
     <app-tabla class="area-tabla" />
     <app-comparacion class="area-comparacion" />
     <app-recuentos class="area-recuentos" />

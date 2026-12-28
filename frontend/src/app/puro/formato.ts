@@ -75,6 +75,13 @@ export function diaMesUtc(f: Date, t: Traductor = T_ES): string {
     : `${dos(f.getUTCDate())}/${dos(f.getUTCMonth() + 1)}`;
 }
 
+/** `31/12/2022` en español, `31 Dec 2022` en inglés, a partir de una fecha ISO (en UTC). */
+export function formatearFecha(iso: string | null | undefined, t: Traductor = T_ES): string {
+  const f = parsear(iso);
+  if (!f) return textoNd(t);
+  return `${diaMesUtc(f, t)}${t.idioma === 'en' ? ' ' : '/'}${f.getUTCFullYear()}`;
+}
+
 function parsear(iso: string | null | undefined): Date | null {
   if (!iso) return null;
   const f = new Date(iso);

@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { I18nService } from '../../i18n/i18n.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
 import { Aviso, textoAviso } from '../../puro/desactualizado';
 import { formatearCortoUtc, textoNd } from '../../puro/formato';
@@ -14,11 +15,13 @@ import { formatearCortoUtc, textoNd } from '../../puro/formato';
 export class Estado {
   private readonly datos = inject(PanelDatosService);
   private readonly store = inject(FiltrosStore);
+  private readonly instantanea = inject(InstantaneaService);
   protected readonly i18n = inject(I18nService);
   protected readonly bloque = this.datos.status;
 
   /** Último acceso correcto a la API, medido por el panel (no por la API). */
   protected readonly ultimoAcceso = computed(() => {
+    if (this.instantanea.activa()) return this.i18n.tr('estado.sin_conexion');
     const t = this.datos.ultimoAccesoOk();
     return t === null ? textoNd(this.i18n.t()) : this.i18n.horaConUtc(new Date(t).toISOString());
   });

@@ -1,5 +1,5 @@
 import { Injectable, WritableSignal, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription, finalize } from 'rxjs';
+import { Observable, Subscription, finalize, throwError, timeout } from 'rxjs';
 import {
   ComparacionHistorica,
   Distribucion,
@@ -9,13 +9,22 @@ import {
   RecuentosSubregion,
   RespuestaEventos,
   RespuestaMapa,
+  RespuestaReplicas,
+  ResumenReplicas,
 } from '../modelos/api';
 import { calcularEstado } from '../puro/desactualizado';
-import { ErrorPanel, clasificarError } from '../puro/errores';
+import { ErrorPanel, apiNoResponde, clasificarError, errorNoGuardado } from '../puro/errores';
 import { FiltrosAplicados, acotarVentanaHora, aQuery, filtrosMapa } from '../puro/filtros';
+import { RutaInstantanea, coberturaInstantanea } from '../puro/instantanea';
 import { ApiService } from './api.service';
 import { FiltrosStore } from './filtros.store';
+import { InstantaneaService } from './instantanea.service';
 import { RELOJ } from './reloj';
+
+/** Bastantes para que, además de las del último día (aún en plazo), haya algunas ya comprobadas. */
+export const LIMITE_REPLICAS = 40;
+/** Sin ningún dato todavía, lo máximo que se espera a la API antes de darla por apagada. */
+export const ESPERA_INICIAL_MS = 15_000;
 
 export type EstadoBloque = 'cargando' | 'ok' | 'error';
 
@@ -50,9 +59,12 @@ export class PanelDatosService {
   private readonly api = inject(ApiService);
   private readonly store = inject(FiltrosStore);
   private readonly reloj = inject(RELOJ);
+  private readonly instantanea = inject(InstantaneaService);
   private readonly suscripciones = new Map<string, Subscription>();
+  /** Si en la ronda en curso ha contestado la propia API, aunque sea con un error suyo. */
+  private haContestado = false;
 
-  // Los 9 bloques de la ronda de refresco.
+  // Los 11 bloques de la ronda de refresco.
   readonly status = signal<Bloque<EstadoApi>>(bloqueInicial());
   readonly mapa = signal<Bloque<RespuestaMapa>>(bloqueInicial());
   readonly tabla = signal<Bloque<RespuestaEventos>>(bloqueInicial());
@@ -62,6 +74,9 @@ export class PanelDatosService {
   readonly distMagnitud = signal<Bloque<Distribucion>>(bloqueInicial());
   readonly distProfundidad = signal<Bloque<Distribucion>>(bloqueInicial());
   readonly comparacion = signal<Bloque<ComparacionHistorica>>(bloqueInicial());
+  /** 014: no dependen de los filtros. */
+  readonly replicas = signal<Bloque<RespuestaReplicas>>(bloqueInicial());
+  readonly replicasResumen = signal<Bloque<ResumenReplicas>>(bloqueInicial());
 
   // Opciones de los selectores: sin filtros, solo al arrancar (fuera de la ronda de 60 s).
   readonly opcionesPais = signal<Bloque<RecuentosPais>>(bloqueInicial());
@@ -78,19 +93,41 @@ export class PanelDatosService {
   readonly ultimoAccesoOk = computed(() => this.status().lecturaOk);
   /** Avisos destacados: API sin respuesta, base fallida, datos desactualizados. */
   readonly estadoSistema = computed(() =>
-    calcularEstado(this.status().datos, this.status().error !== null),
+    // Con la instantánea, el aviso es el suyo: el estado guardado no dice nada del de ahora.
+    this.instantanea.activa()
+      ? { avisos: [] }
+      : calcularEstado(this.status().datos, this.status().error !== null),
   );
 
   /**
-   * Una ronda: `/status` + 8 bloques de datos (9 GET). En REPRODUCCIÓN no se pide
-   * `/comparacion-historica` (solo existe en directo): 8 GET. Resuelve cuando todos terminan.
+   * Una ronda en directo. Si la API no contesta y aún no hay ningún dato, se enseña la instantánea;
+   * con ella puesta, cada ronda solo comprueba si la API ha vuelto y no se mezclan datos de las dos.
    */
-  rondaCompleta(): Promise<void> {
+  async rondaCompleta(): Promise<void> {
+    if (this.instantanea.activa()) {
+      this.mostrarInstantanea();
+      if (!(await this.apiHaVuelto())) return;
+      this.volverADirecto();
+      void this.cargarOpciones();
+    }
+    this.haContestado = false;
+    await this.rondaDirecto();
+    if (!this.haContestado && !this.hayDatos() && (await this.instantanea.activar())) {
+      this.cancelarTodo();
+      this.mostrarInstantanea();
+    }
+  }
+
+  /**
+   * `/status` + 10 bloques de datos (11 GET). En REPRODUCCIÓN no se piden `/comparacion-historica`
+   * ni las réplicas (solo existen en directo): 8 GET. Resuelve cuando todos terminan.
+   */
+  private rondaDirecto(): Promise<void> {
     const f = this.store.aplicados();
     const vista = this.store.vista();
     const q = (extra: Record<string, string | number> = {}) =>
       aQuery(f, 'completo', extra, undefined, vista);
-    const tareas = [
+    const tareas: Promise<void>[] = [
       this.cargar('status', this.status, () => this.api.status()),
       this.cargar('mapa', this.mapa, () =>
         this.api.eventosMapa(
@@ -112,6 +149,10 @@ export class PanelDatosService {
         this.cargar('comparacion', this.comparacion, () =>
           this.api.comparacionHistorica(aQuery(f, 'comparacion')),
         ),
+        this.cargar('replicas', this.replicas, () =>
+          this.api.replicas(`limite=${LIMITE_REPLICAS}`),
+        ),
+        this.cargar('replicasResumen', this.replicasResumen, () => this.api.replicasResumen()),
       );
     }
     return Promise.all(tareas).then(() => undefined);
@@ -119,6 +160,10 @@ export class PanelDatosService {
 
   /** Solo la tabla (cambio de página). Cancela una petición de tabla anterior en vuelo. */
   cargarTabla(): Promise<void> {
+    if (this.instantanea.activa()) {
+      this.mostrarInstantanea();
+      return Promise.resolve();
+    }
     const f = this.store.aplicados();
     const { limite, desplazamiento } = this.store.pagina();
     const vista = this.store.vista();
@@ -132,6 +177,7 @@ export class PanelDatosService {
    * porque los países con eventos de la reproducción no son los mismos que los de en directo.
    */
   cargarOpciones(): Promise<void> {
+    if (this.instantanea.activa()) return Promise.resolve();
     const q = aQuery({}, 'completo', {}, undefined, this.store.vista());
     return Promise.all([
       this.cargar('opcionesPais', this.opcionesPais, () => this.api.recuentosPais(q)),
@@ -155,6 +201,93 @@ export class PanelDatosService {
     );
   }
 
+  private bloques(): WritableSignal<Bloque<unknown>>[] {
+    return [
+      this.status,
+      this.mapa,
+      this.tabla,
+      this.porPais,
+      this.porSubregion,
+      this.porHora,
+      this.distMagnitud,
+      this.distProfundidad,
+      this.comparacion,
+      this.replicas,
+      this.replicasResumen,
+      this.opcionesPais,
+      this.opcionesSubregion,
+    ] as WritableSignal<Bloque<unknown>>[];
+  }
+
+  private hayDatos(): boolean {
+    return this.bloques().some((b) => b().datos !== null);
+  }
+
+  /** Pone en cada bloque lo guardado; lo que no cubren los filtros elegidos queda como no disponible. */
+  private mostrarInstantanea(): void {
+    const respuestas = this.instantanea.vigente()?.respuestas;
+    if (!respuestas) return;
+    const cubre = coberturaInstantanea(
+      this.store.aplicados(),
+      this.store.vista(),
+      this.store.pagina().desplazamiento,
+    );
+    const poner = <T>(
+      destino: WritableSignal<Bloque<T>>,
+      ruta: RutaInstantanea,
+      cubierto = true,
+    ) => {
+      const datos = cubierto ? ((respuestas[ruta] ?? null) as T | null) : null;
+      const error: ErrorPanel | null = datos ? null : errorNoGuardado();
+      destino.set({ estado: datos ? 'ok' : 'error', datos, lecturaOk: null, error });
+    };
+    this.horaAcotada.set(null);
+    poner(this.status, '/status');
+    poner(this.mapa, '/eventos/mapa', cubre.filtrados);
+    poner(this.tabla, '/eventos', cubre.tabla);
+    poner(this.porPais, '/recuentos/pais', cubre.filtrados);
+    poner(this.porSubregion, '/recuentos/subregion', cubre.filtrados);
+    poner(this.porHora, '/recuentos/hora', cubre.filtrados);
+    poner(this.distMagnitud, '/distribuciones/magnitud', cubre.filtrados);
+    poner(this.distProfundidad, '/distribuciones/profundidad', cubre.filtrados);
+    poner(this.comparacion, '/comparacion-historica', cubre.comparacion);
+    poner(this.replicas, '/replicas');
+    poner(this.replicasResumen, '/replicas/resumen');
+    poner(this.opcionesPais, '/recuentos/pais');
+    poner(this.opcionesSubregion, '/recuentos/subregion');
+  }
+
+  /** Una sola petición a `/status`: la API ha vuelto cuando contesta y tiene su base de datos. */
+  private apiHaVuelto(): Promise<boolean> {
+    this.instantanea.comprobando.set(true);
+    return new Promise<boolean>((resolver) => {
+      this.conEspera(this.api.status())
+        .pipe(finalize(() => this.instantanea.comprobando.set(false)))
+        .subscribe({
+          next: (s) => resolver(s.base_de_datos === 'conectada'),
+          error: () => resolver(false),
+        });
+    });
+  }
+
+  /** Fuera todo lo guardado antes de pedir: ningún dato de la instantánea puede quedar como si fuera de ahora. */
+  private volverADirecto(): void {
+    this.instantanea.desactivar();
+    for (const b of this.bloques()) b.set(bloqueInicial());
+  }
+
+  private cancelarTodo(): void {
+    for (const s of this.suscripciones.values()) s.unsubscribe();
+    this.suscripciones.clear();
+  }
+
+  /** Una petición colgada (túnel abierto, equipo suspendido) cuenta como API sin respuesta. */
+  private conEspera<T>(peticion: Observable<T>): Observable<T> {
+    return peticion.pipe(
+      timeout({ first: ESPERA_INICIAL_MS, with: () => throwError(() => ({ status: 0 })) }),
+    );
+  }
+
   /**
    * Pide un bloque. Una petición nueva del mismo bloque cancela la anterior en vuelo
    * (nunca hay dos del mismo bloque a la vez). Nunca rechaza: el fallo queda en el bloque.
@@ -167,12 +300,15 @@ export class PanelDatosService {
     return new Promise<void>((resolver) => {
       this.suscripciones.get(nombre)?.unsubscribe();
       destino.update((b) => ({ ...b, estado: 'cargando' }));
-      const s = peticion()
+      const s = (this.hayDatos() ? peticion() : this.conEspera(peticion()))
         .pipe(finalize(() => resolver()))
         .subscribe({
-          next: (datos) =>
-            destino.set({ estado: 'ok', datos, lecturaOk: this.reloj(), error: null }),
+          next: (datos) => {
+            this.haContestado = true;
+            destino.set({ estado: 'ok', datos, lecturaOk: this.reloj(), error: null });
+          },
           error: (e: unknown) => {
+            if (!apiNoResponde(e)) this.haContestado = true;
             const error = clasificarError(e);
             destino.update((b) => ({ ...b, estado: 'error', error }));
             console.warn(

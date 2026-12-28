@@ -1,4 +1,4 @@
-import { clasificarError } from './errores';
+import { apiNoResponde, clasificarError } from './errores';
 
 describe('clasificarError', () => {
   it('400 con parámetro: nombra el parámetro y no repite texto interno', () => {
@@ -68,4 +68,21 @@ describe('clasificarError', () => {
     expect(e.tipo).toBe('desconocido');
     expect(e.motivo).not.toContain('postgres');
   });
+});
+
+describe('apiNoResponde (014): el camino hasta la API, no la API', () => {
+  it.each([
+    ['fallo de red o CORS', { status: 0, error: new ProgressEvent('error') }],
+    ['404 de ngrok en HTML', { status: 404, error: '<!DOCTYPE html><html>ERR_NGROK_3200</html>' }],
+    ['502 sin cuerpo', { status: 502, error: null }],
+    ['200 que no es JSON', { status: 200, error: { error: new SyntaxError(), text: '<html>' } }],
+    ['200 con un texto', { tipo: 'respuesta_invalida' }],
+  ])('sí: %s', (_, e) => expect(apiNoResponde(e)).toBe(true));
+
+  it.each([
+    ['404 de una API antigua', { status: 404, error: { detail: 'Not Found' } }],
+    ['503 sin base de datos', { status: 503, error: { error: 'servicio_no_disponible' } }],
+    ['configuración', { tipo: 'configuracion' }],
+    ['algo que no es un error', 'x'],
+  ])('no: %s', (_, e) => expect(apiNoResponde(e)).toBe(false));
 });

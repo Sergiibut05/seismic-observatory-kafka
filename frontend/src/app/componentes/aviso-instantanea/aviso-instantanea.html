@@ -1,0 +1,21 @@
+@if (instantanea.activa()) {
+  <div class="banda">
+    <div class="banda__interior">
+      <p class="banda__texto" role="status">
+        <strong>{{ i18n.tr('instantanea.titulo', { fecha: fecha() }) }}</strong>
+        {{ i18n.tr('instantanea.texto') }}
+      </p>
+      <!-- `aria-disabled` y no `disabled`: el foco no se pierde mientras se comprueba. -->
+      <button
+        type="button"
+        class="boton boton--secundario banda__boton"
+        [attr.aria-disabled]="instantanea.comprobando()"
+        (click)="reintentar()"
+      >
+        {{
+          i18n.tr(instantanea.comprobando() ? 'instantanea.comprobando' : 'instantanea.reintentar')
+        }}
+      </button>
+    </div>
+  </div>
+}

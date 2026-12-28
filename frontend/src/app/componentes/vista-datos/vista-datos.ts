@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { I18nService } from '../../i18n/i18n.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { ModoDatos } from '../../puro/filtros';
 
 /**
@@ -17,6 +18,8 @@ export class VistaDatos {
   private readonly store = inject(FiltrosStore);
   protected readonly i18n = inject(I18nService);
 
+  /** 014: con la instantánea puesta, la opción no puede llamarse «En directo». */
+  protected readonly sinConexion = inject(InstantaneaService).activa;
   protected readonly vista = this.store.vista;
   protected readonly esReplay = computed(() => this.vista().modo === 'replay');
   protected readonly sinteticos = computed(() => this.vista().sinteticos);

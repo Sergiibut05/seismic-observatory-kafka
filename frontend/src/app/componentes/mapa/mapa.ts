@@ -418,7 +418,14 @@ export class Mapa {
 
   private sincronizar(datos: RespuestaMapa | null): void {
     const capa = this.capa;
-    if (!capa || !datos) return;
+    if (!capa) return;
+    if (!datos) {
+      // 014: sin datos (filtros que la instantánea no cubre) no pueden quedar los círculos anteriores.
+      capa.clearLayers();
+      this.dibujados.clear();
+      this.cerrarFicha();
+      return;
+    }
     const vigentes = new Set<string>();
     const seleccion = this.store.eventoSeleccionado();
 

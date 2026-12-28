@@ -28,7 +28,7 @@
               [checked]="store.vista().modo === 'live'"
               (change)="elegirModo('live')"
             />
-            {{ i18n.tr('vista.directo') }}
+            {{ i18n.tr(sinConexion() ? 'vista.guardados' : 'vista.directo') }}
           </label>
           <label>
             <input

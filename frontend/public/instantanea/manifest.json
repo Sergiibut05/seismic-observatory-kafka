@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "generada_en": "2026-12-28T16:14:37.242Z",
+  "archivos": {
+    "/status": "status.json",
+    "/eventos/mapa": "eventos-mapa.json",
+    "/eventos": "eventos.json",
+    "/recuentos/pais": "recuentos-pais.json",
+    "/recuentos/subregion": "recuentos-subregion.json",
+    "/recuentos/hora": "recuentos-hora.json",
+    "/distribuciones/magnitud": "distribuciones-magnitud.json",
+    "/distribuciones/profundidad": "distribuciones-profundidad.json",
+    "/comparacion-historica": "comparacion-historica.json"
+  },
+  "ausentes": [
+    "/replicas",
+    "/replicas/resumen"
+  ]
+}

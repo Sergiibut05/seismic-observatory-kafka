@@ -107,6 +107,10 @@
   grid-area: mapa;
   height: var(--alto-mapa);
   isolation: isolate;
+  scroll-margin-top: calc(var(--alto-cabecera) + var(--e-2)); /* bajo la cabecera fija */
+}
+.area-replicas {
+  grid-area: replicas;
 }
 .area-tabla {
   grid-area: tabla;
@@ -164,6 +168,7 @@
   pointer-events: auto;
 }
 .rejilla--globo .area-superficies,
+.rejilla--globo .area-replicas,
 .rejilla--globo .area-tabla,
 .rejilla--globo .area-comparacion,
 .rejilla--globo .area-recuentos,
@@ -242,11 +247,13 @@
       'superficies'
       'filtros'
       'mapa'
+      'replicas'
       'tabla'
       'comparacion'
       'recuentos'
       'distribuciones';
   }
+  .rejilla:not(.rejilla--globo).rejilla--mapa .area-replicas,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-tabla,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-comparacion,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-recuentos,
@@ -254,6 +261,7 @@
     display: none;
   }
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-mapa,
+  .rejilla:not(.rejilla--globo).rejilla--tabla .area-replicas,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-comparacion,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-recuentos,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-distribuciones {
@@ -276,6 +284,7 @@
     grid-template-columns: 19rem minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       'filtros mapa mapa'
+      'filtros replicas replicas'
       'filtros tabla tabla'
       'filtros comparacion comparacion'
       'filtros recuentos recuentos'

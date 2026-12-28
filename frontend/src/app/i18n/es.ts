@@ -42,6 +42,8 @@ export const ES = {
   'errores.interno': 'Error interno de la API.',
   'errores.respuesta_invalida':
     'La API devolvió una respuesta que no es JSON (¿página de aviso de ngrok?).',
+  'errores.no_guardado':
+    'sin conexión con el equipo solo hay datos guardados con los filtros por defecto. Restablece los filtros para verlos.',
   'errores.http': 'La API respondió con el estado HTTP {status}.',
   'errores.metodo': 'El panel solo realiza peticiones GET.',
   'errores.configuracion': 'La configuración de la API no es válida.',
@@ -61,11 +63,13 @@ export const ES = {
   'estado.eventos_reales': 'Eventos reales',
   'estado.eventos_replay': 'Eventos en reproducción',
   'estado.comprobando': 'comprobando…',
+  'estado.sin_conexion': 'sin conexión',
 
   // Origen de los datos
   'vista.aria': 'Origen de los datos',
   'vista.leyenda': 'Datos',
   'vista.directo': 'En directo',
+  'vista.guardados': 'Datos guardados',
   'vista.replay': 'REPRODUCCIÓN',
   'vista.sinteticos': 'Incluir casos de prueba sintéticos',
   'vista.sinteticos_ayuda':
@@ -236,6 +240,7 @@ export const ES = {
   'tabla.anterior': 'Anterior',
   'tabla.siguiente': 'Siguiente',
   'tabla.pagina': 'Página {pagina} de {paginas}',
+  'tabla.solo_guardados': 'Sin conexión solo están guardados los {n} más recientes',
   'tabla.cargando': 'Cargando eventos…',
   'tabla.sin_datos': 'No hay datos de la tabla todavía.',
 
@@ -271,6 +276,105 @@ export const ES = {
   // Bloques compartidos por recuentos y distribuciones
   'bloque.estado_actual': 'Estado actual de cada evento, con todos los filtros activos',
   'bloque.sin_eventos': 'No hay eventos que cumplan los filtros actuales.',
+
+  // Probabilidad de réplica (014)
+  'replicas.titulo': 'Probabilidad de réplica',
+  'replicas.nota': 'Experimental, no es una alerta. No depende de los filtros.',
+  'replicas.aviso':
+    'Es una estimación estadística experimental hecha con terremotos pasados. No es una alerta ni predice terremotos: para decisiones de seguridad, sigue a las autoridades de cada lugar.',
+  'replicas.solo_directo':
+    'Las probabilidades de réplica solo existen en directo. Vuelve a «En directo» para verlas.',
+  'replicas.vacio':
+    'Aún no hay ninguna estimación. Aparecerá aquí con el próximo terremoto de M ≥ {mag}.',
+  'replicas.ultimo': 'Último terremoto de M ≥ {mag}',
+  'replicas.frase_una':
+    '{k} de cada {n} terremotos como este tiene otro de M ≥ {mag} a menos de {km} km en las {h} h siguientes.',
+  'replicas.frase_varias':
+    '{k} de cada {n} terremotos como este tienen otro de M ≥ {mag} a menos de {km} km en las {h} h siguientes.',
+  'replicas.frase_menos':
+    'Menos de {k} de cada {n} terremotos como este tiene otro de M ≥ {mag} a menos de {km} km en las {h} h siguientes.',
+  'replicas.frase_mas':
+    'Más de {k} de cada {n} terremotos como este tienen otro de M ≥ {mag} a menos de {km} km en las {h} h siguientes.',
+  'replicas.dur_menos': 'menos de 1 min',
+  'replicas.dur_min': '{m} min',
+  'replicas.dur_h': '{h} h {m} min',
+  'replicas.des_en_plazo': 'Quedan {resto} de plazo.',
+  'replicas.des_en_plazo_txt': 'Se sabrá después del {plazo}.',
+  'replicas.des_por_comprobar': 'Plazo terminado, sin comprobar.',
+  'replicas.des_por_comprobar_txt':
+    'Acabó el {plazo}; se esperan unas horas por si llegan informes tardíos.',
+  'replicas.des_cumplida': 'Sí la hubo.',
+  'replicas.des_cumplida_txt': 'Hubo otro de M ≥ {mag} cerca en las {h} h siguientes.',
+  'replicas.des_cumplida_mag': 'El mayor de las {h} h siguientes fue de M {mag}.',
+  'replicas.des_no_cumplida': 'No la hubo.',
+  'replicas.des_no_cumplida_txt': 'Ningún otro de M ≥ {mag} cerca en las {h} h siguientes.',
+  'replicas.emision_directo':
+    'Calculada en directo, {tras} después del terremoto y antes de saber el resultado.',
+  'replicas.emision_retro':
+    'Retrospectiva: calculada más tarde, solo con lo que se sabía en el momento del terremoto.',
+  'replicas.porque': 'Por qué',
+  'replicas.porque_nota': 'Comparado con un terremoto medio. La barra indica cuánto pesa cada dato.',
+  'replicas.sube': 'la sube',
+  'replicas.baja': 'la baja',
+  'replicas.fac_magnitud': 'Su magnitud, {valor}:',
+  'replicas.fac_profundidad': 'Su profundidad, {valor}:',
+  'replicas.fac_n_1d_0': 'Ningún terremoto de M ≥ {mag} cerca en el último día:',
+  'replicas.fac_n_1d_1': '1 terremoto de M ≥ {mag} cerca en el último día:',
+  'replicas.fac_n_1d_n': '{n} terremotos de M ≥ {mag} cerca en el último día:',
+  'replicas.fac_n_7d_0': 'Ningún terremoto de M ≥ {mag} cerca en la última semana:',
+  'replicas.fac_n_7d_1': '1 terremoto de M ≥ {mag} cerca en la última semana:',
+  'replicas.fac_n_7d_n': '{n} terremotos de M ≥ {mag} cerca en la última semana:',
+  'replicas.fac_n_30d_0': 'Ningún terremoto de M ≥ {mag} cerca en los últimos 30 días:',
+  'replicas.fac_n_30d_1': '1 terremoto de M ≥ {mag} cerca en los últimos 30 días:',
+  'replicas.fac_n_30d_n': '{n} terremotos de M ≥ {mag} cerca en los últimos 30 días:',
+  'replicas.fac_mag_max_7d': 'El mayor de los cercanos en la última semana fue de M {valor}:',
+  'replicas.fac_tasa_fondo_0': 'Zona donde casi nunca hay terremotos de M ≥ {mag}:',
+  'replicas.fac_tasa_fondo': 'Zona con terremotos de M ≥ {mag} unos {n} días al año:',
+  'replicas.fac_otro': 'Otro dato del modelo ({variable}):',
+  'replicas.anteriores': 'Los anteriores',
+  'replicas.abiertas': 'Aún sin resultado, los más recientes',
+  'replicas.comprobadas': 'Ya comprobados',
+  'replicas.anteriores_nota':
+    'Los subrayados están en el mapa. Un porcentaje bajo que acaba en «sí la hubo» no es un error por sí solo: cuenta el conjunto.',
+  'replicas.sin_anteriores': 'Este es el primero: los siguientes se irán guardando aquí.',
+  'replicas.marca_retro': 'retrospectiva',
+  'replicas.ver_aria': 'Ver en el mapa: {lugar}',
+  'replicas.res_en_plazo': 'En plazo',
+  'replicas.res_por_comprobar': 'Por comprobar',
+  'replicas.res_cumplida': 'Sí la hubo',
+  'replicas.res_cumplida_mag': 'Sí, M {mag}',
+  'replicas.res_no_cumplida': 'No la hubo',
+  'replicas.balance': 'Lo esperado y lo ocurrido',
+  'replicas.ley_ocurrio': 'veces que ocurrió',
+  'replicas.ley_esperado': 'lo que esperaba el modelo',
+  'replicas.por_origen': 'Según cuándo se calculó',
+  'replicas.por_tramo': 'Según la probabilidad que dio (en directo y retrospectivas juntas)',
+  'replicas.origen_directo': 'En directo',
+  'replicas.origen_retro': 'Retrospectivas',
+  'replicas.casos': '{k} de {n}',
+  'replicas.sin_casos': 'sin casos comprobados',
+  'replicas.detalle': '{casos}; se esperaba {esperada}',
+  'replicas.detalle_pocos': '{casos}; se esperaba {esperada}. Pocos casos',
+  'replicas.balance_nota':
+    'Cuanto más cerca acabe cada barra de su raya, mejor. Las retrospectivas se calcularon más tarde, sin usar nada posterior a cada terremoto; las de en directo, antes de saber el resultado.',
+  'replicas.sin_balance':
+    'Todavía no hay predicciones comprobadas. Pendientes: {n}. Cada una se comprueba sola cuando pasa su plazo.',
+  'replicas.tabla_titulo': 'Parte de los terremotos con réplica: esperada y ocurrida',
+  'replicas.col_grupo': 'Grupo',
+  'replicas.col_casos': 'Comprobadas',
+  'replicas.col_esperada': 'Esperada',
+  'replicas.col_observada': 'Ocurrida',
+  'replicas.modelo': 'Modelo {version}, entrenado con datos hasta {fecha}.',
+  'replicas.modelo_auc':
+    'Acierto al ordenar (AUC; 0,5 es azar y 1 es perfecto): {auc}; solo con sismos principales, {principales}.',
+
+  // Datos guardados cuando la API no responde (014)
+  'instantanea.titulo': 'Sin conexión con el equipo: datos guardados el {fecha}.',
+  'instantanea.texto':
+    'No son datos en directo. «Últimas 24 h» son las anteriores a esa fecha, y sin conexión no hay datos para otros filtros. El panel reintenta la conexión cada minuto.',
+  'instantanea.reintentar': 'Reintentar ahora',
+  'instantanea.comprobando': 'Comprobando…',
+  'cabecera.instantanea': 'SIN CONEXIÓN: datos guardados el {fecha}',
 
   // Recuentos
   'recuentos.titulo': 'Recuentos',

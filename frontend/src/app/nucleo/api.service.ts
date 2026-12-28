@@ -10,6 +10,8 @@ import {
   RecuentosSubregion,
   RespuestaEventos,
   RespuestaMapa,
+  RespuestaReplicas,
+  ResumenReplicas,
 } from '../modelos/api';
 import { ConfigService } from './config.service';
 
@@ -48,6 +50,13 @@ export class ApiService {
   }
   comparacionHistorica(query = ''): Observable<ComparacionHistorica> {
     return this.get('/comparacion-historica', query);
+  }
+  /** 014: últimas predicciones de réplica. No admite los filtros del panel. */
+  replicas(query = ''): Observable<RespuestaReplicas> {
+    return this.get('/replicas', query);
+  }
+  replicasResumen(): Observable<ResumenReplicas> {
+    return this.get('/replicas/resumen');
   }
 
   private get<T>(ruta: string, query = ''): Observable<T> {

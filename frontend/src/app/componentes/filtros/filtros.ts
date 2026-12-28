@@ -2,6 +2,7 @@ import { Component, computed, effect, inject } from '@angular/core';
 import { I18nService } from '../../i18n/i18n.service';
 import { Clave } from '../../i18n/es';
 import { localeDe } from '../../i18n/traducir';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
 import { PanelUiStore } from '../../nucleo/panel-ui.store';
@@ -39,6 +40,7 @@ export class Filtros {
   protected readonly i18n = inject(I18nService);
   private readonly datos = inject(PanelDatosService);
   private readonly refresco = inject(RefrescoService);
+  protected readonly sinConexion = inject(InstantaneaService).activa;
 
   constructor() {
     effect(() => {

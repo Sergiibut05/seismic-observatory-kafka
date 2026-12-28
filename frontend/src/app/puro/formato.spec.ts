@@ -3,6 +3,7 @@ import {
   ND,
   formatearDecimal,
   formatearEntero,
+  formatearFecha,
   formatearHoraConUtc,
   formatearInstanteUtc,
   formatearMagnitud,
@@ -75,5 +76,13 @@ describe('fechas', () => {
 
   it('hora con UTC: null → ND', () => {
     expect(formatearHoraConUtc(null, 'Europe/Madrid')).toBe('ND');
+  });
+});
+
+describe('formatearFecha', () => {
+  it('solo la fecha, en el orden de cada idioma', () => {
+    expect(formatearFecha('2022-12-31')).toBe('31/12/2022');
+    expect(formatearFecha('2022-12-31', crearTraductor('en'))).toBe('31 Dec 2022');
+    expect(formatearFecha(null)).toBe('ND');
   });
 });

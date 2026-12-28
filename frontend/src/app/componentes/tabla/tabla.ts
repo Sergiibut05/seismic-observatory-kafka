@@ -3,6 +3,7 @@ import { textoFuentes } from '../../puro/fuentes';
 import { EventoTabla } from '../../modelos/api';
 import { I18nService } from '../../i18n/i18n.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService, bloqueConDatosAntiguos } from '../../nucleo/panel-datos.service';
 import { etiquetaDatosAntiguos } from '../../puro/etiqueta-antiguos';
 import { SIN_PAIS, nombreVisible } from '../../puro/filtros';
@@ -19,6 +20,8 @@ export class Tabla {
   protected readonly store = inject(FiltrosStore);
   protected readonly i18n = inject(I18nService);
   private readonly datos = inject(PanelDatosService);
+  /** 014: sin conexión solo está guardada la primera página. */
+  protected readonly sinConexion = inject(InstantaneaService).activa;
 
   protected readonly bloque = this.datos.tabla;
   protected readonly respuesta = computed(() => this.bloque().datos);
@@ -44,7 +47,7 @@ export class Tabla {
       pagina: Math.floor(r.desplazamiento / limite) + 1,
       paginas: Math.max(1, Math.ceil(total / limite)),
       hayAnterior: r.desplazamiento > 0,
-      haySiguiente: r.desplazamiento + limite < total,
+      haySiguiente: !this.sinConexion() && r.desplazamiento + limite < total,
       limite,
     };
   });

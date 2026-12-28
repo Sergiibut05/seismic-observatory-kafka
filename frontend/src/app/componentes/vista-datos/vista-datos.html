@@ -12,7 +12,9 @@
             [checked]="!esReplay()"
             (change)="elegirModo('live')"
           />
-          <label for="vista-modo-live">{{ i18n.tr('vista.directo') }}</label>
+          <label for="vista-modo-live">{{
+            i18n.tr(sinConexion() ? 'vista.guardados' : 'vista.directo')
+          }}</label>
         </span>
         <span class="vista__opcion vista__opcion--replay">
           <input

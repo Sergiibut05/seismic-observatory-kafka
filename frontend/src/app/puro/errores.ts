@@ -11,6 +11,7 @@ export type TipoError =
   | 'http'
   | 'metodo_no_permitido'
   | 'configuracion'
+  | 'no_guardado'
   | 'desconocido';
 
 export interface ErrorPanel {
@@ -34,6 +35,8 @@ export function motivoError(e: Pick<ErrorPanel, 'tipo' | 'status' | 'parametro'>
       return t('errores.metodo');
     case 'configuracion':
       return t('errores.configuracion');
+    case 'no_guardado':
+      return t('errores.no_guardado');
     case 'respuesta_invalida':
       return t('errores.respuesta_invalida');
     case 'red':
@@ -88,4 +91,23 @@ export function clasificarError(error: unknown, t: Traductor = T_ES): ErrorPanel
   if (status === 503) return crear('servicio_no_disponible', t, 503);
   if (status === 500) return crear('error_interno', t, 500);
   return crear('http', t, status);
+}
+
+/** 014: bloque sin conexión cuya consulta no está en la instantánea (filtros, página o vista distintos). */
+export function errorNoGuardado(t: Traductor = T_ES): ErrorPanel {
+  return crear('no_guardado', t);
+}
+
+/**
+ * `true` si quien ha fallado no es la API sino el camino hasta ella: red, CORS, tiempo agotado o la
+ * página de error de ngrok, que llega con cualquier estado (404, 502, 200…) y cuerpo HTML o de texto.
+ * Los errores propios de la API son siempre un objeto JSON: con ellos, el equipo está encendido.
+ */
+export function apiNoResponde(error: unknown): boolean {
+  if (!esObjeto(error)) return false;
+  if (error['tipo'] === 'respuesta_invalida') return true;
+  const status = error['status'];
+  if (typeof status !== 'number') return false;
+  if (status === 0 || (status >= 200 && status < 300)) return true;
+  return !esObjeto(error['error']);
 }

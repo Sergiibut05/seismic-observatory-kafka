@@ -42,6 +42,8 @@ export const EN: Record<Clave, string> = {
   'errores.servicio': 'Service unavailable: the database is not responding.',
   'errores.interno': 'Internal API error.',
   'errores.respuesta_invalida': 'The API returned a non-JSON response (an ngrok warning page?).',
+  'errores.no_guardado':
+    'with no connection to the host computer, only data for the default filters is saved. Reset the filters to see it.',
   'errores.http': 'The API responded with HTTP status {status}.',
   'errores.metodo': 'The dashboard only makes GET requests.',
   'errores.configuracion': 'The API configuration is not valid.',
@@ -61,11 +63,13 @@ export const EN: Record<Clave, string> = {
   'estado.eventos_reales': 'Real events',
   'estado.eventos_replay': 'Replayed events',
   'estado.comprobando': 'checking…',
+  'estado.sin_conexion': 'offline',
 
   // Data source
   'vista.aria': 'Data source',
   'vista.leyenda': 'Data',
   'vista.directo': 'Live',
+  'vista.guardados': 'Saved data',
   'vista.replay': 'REPLAY',
   'vista.sinteticos': 'Include synthetic test cases',
   'vista.sinteticos_ayuda':
@@ -234,6 +238,7 @@ export const EN: Record<Clave, string> = {
   'tabla.anterior': 'Previous',
   'tabla.siguiente': 'Next',
   'tabla.pagina': 'Page {pagina} of {paginas}',
+  'tabla.solo_guardados': 'Offline, only the {n} most recent are saved',
   'tabla.cargando': 'Loading events…',
   'tabla.sin_datos': 'No table data yet.',
 
@@ -269,6 +274,106 @@ export const EN: Record<Clave, string> = {
   // Blocks shared by counts and distributions
   'bloque.estado_actual': 'Current state of each event, with all active filters',
   'bloque.sin_eventos': 'No events match the current filters.',
+
+  // Aftershock probability (014)
+  'replicas.titulo': 'Aftershock probability',
+  'replicas.nota': 'Experimental, not an alert. Does not use the filters.',
+  'replicas.aviso':
+    'This is an experimental statistical estimate based on past earthquakes. It is not an alert and does not predict earthquakes: for safety decisions, follow your local authorities.',
+  'replicas.solo_directo':
+    'Aftershock probabilities only exist in live mode. Go back to “Live” to see them.',
+  'replicas.vacio':
+    'There are no estimates yet. One will appear here with the next M ≥ {mag} earthquake.',
+  'replicas.ultimo': 'Latest M ≥ {mag} earthquake',
+  'replicas.frase_una':
+    '{k} in {n} earthquakes like this one is followed by another of M ≥ {mag} within {km} km in the next {h} h.',
+  'replicas.frase_varias':
+    '{k} in {n} earthquakes like this one are followed by another of M ≥ {mag} within {km} km in the next {h} h.',
+  'replicas.frase_menos':
+    'Fewer than {k} in {n} earthquakes like this one are followed by another of M ≥ {mag} within {km} km in the next {h} h.',
+  'replicas.frase_mas':
+    'More than {k} in {n} earthquakes like this one are followed by another of M ≥ {mag} within {km} km in the next {h} h.',
+  'replicas.dur_menos': 'less than 1 min',
+  'replicas.dur_min': '{m} min',
+  'replicas.dur_h': '{h} h {m} min',
+  'replicas.des_en_plazo': '{resto} left.',
+  'replicas.des_en_plazo_txt': 'The result will be known after {plazo}.',
+  'replicas.des_por_comprobar': 'Time is up, not checked yet.',
+  'replicas.des_por_comprobar_txt':
+    'It ended on {plazo}; we wait a few hours in case late reports arrive.',
+  'replicas.des_cumplida': 'There was one.',
+  'replicas.des_cumplida_txt': 'Another of M ≥ {mag} struck nearby in the next {h} h.',
+  'replicas.des_cumplida_mag': 'The largest in the next {h} h was M {mag}.',
+  'replicas.des_no_cumplida': 'There was none.',
+  'replicas.des_no_cumplida_txt': 'No other of M ≥ {mag} nearby in the next {h} h.',
+  'replicas.emision_directo':
+    'Calculated live, {tras} after the earthquake and before the result was known.',
+  'replicas.emision_retro':
+    'Retrospective: calculated later, using only what was known when the earthquake struck.',
+  'replicas.porque': 'Why',
+  'replicas.porque_nota':
+    'Compared with an average earthquake. The bar shows how much each fact weighs.',
+  'replicas.sube': 'raises it',
+  'replicas.baja': 'lowers it',
+  'replicas.fac_magnitud': 'Its magnitude, {valor}:',
+  'replicas.fac_profundidad': 'Its depth, {valor}:',
+  'replicas.fac_n_1d_0': 'No M ≥ {mag} earthquakes nearby in the last day:',
+  'replicas.fac_n_1d_1': '1 M ≥ {mag} earthquake nearby in the last day:',
+  'replicas.fac_n_1d_n': '{n} M ≥ {mag} earthquakes nearby in the last day:',
+  'replicas.fac_n_7d_0': 'No M ≥ {mag} earthquakes nearby in the last week:',
+  'replicas.fac_n_7d_1': '1 M ≥ {mag} earthquake nearby in the last week:',
+  'replicas.fac_n_7d_n': '{n} M ≥ {mag} earthquakes nearby in the last week:',
+  'replicas.fac_n_30d_0': 'No M ≥ {mag} earthquakes nearby in the last 30 days:',
+  'replicas.fac_n_30d_1': '1 M ≥ {mag} earthquake nearby in the last 30 days:',
+  'replicas.fac_n_30d_n': '{n} M ≥ {mag} earthquakes nearby in the last 30 days:',
+  'replicas.fac_mag_max_7d': 'The largest nearby in the last week was M {valor}:',
+  'replicas.fac_tasa_fondo_0': 'An area that almost never has M ≥ {mag} earthquakes:',
+  'replicas.fac_tasa_fondo': 'An area with M ≥ {mag} earthquakes on about {n} days a year:',
+  'replicas.fac_otro': 'Another model input ({variable}):',
+  'replicas.anteriores': 'Earlier ones',
+  'replicas.abiertas': 'No result yet, most recent',
+  'replicas.comprobadas': 'Already checked',
+  'replicas.anteriores_nota':
+    'Underlined ones are on the map. A low percentage that ends in “yes” is not a mistake on its own: what counts is the whole set.',
+  'replicas.sin_anteriores': 'This is the first one: the next ones will be kept here.',
+  'replicas.marca_retro': 'retrospective',
+  'replicas.ver_aria': 'Show on the map: {lugar}',
+  'replicas.res_en_plazo': 'Still open',
+  'replicas.res_por_comprobar': 'To be checked',
+  'replicas.res_cumplida': 'Yes',
+  'replicas.res_cumplida_mag': 'Yes, M {mag}',
+  'replicas.res_no_cumplida': 'None',
+  'replicas.balance': 'Expected and observed',
+  'replicas.ley_ocurrio': 'how often it happened',
+  'replicas.ley_esperado': 'what the model expected',
+  'replicas.por_origen': 'By when it was calculated',
+  'replicas.por_tramo': 'By the probability it gave (live and retrospective together)',
+  'replicas.origen_directo': 'Live',
+  'replicas.origen_retro': 'Retrospective',
+  'replicas.casos': '{k} of {n}',
+  'replicas.sin_casos': 'no checked cases',
+  'replicas.detalle': '{casos}; expected {esperada}',
+  'replicas.detalle_pocos': '{casos}; expected {esperada}. Few cases',
+  'replicas.balance_nota':
+    'The closer each bar ends to its line, the better. Retrospective ones were calculated later, using nothing from after each earthquake; live ones, before the result was known.',
+  'replicas.sin_balance':
+    'No predictions have been checked yet. Pending: {n}. Each one is checked automatically when its time is up.',
+  'replicas.tabla_titulo': 'Share of earthquakes with an aftershock: expected and observed',
+  'replicas.col_grupo': 'Group',
+  'replicas.col_casos': 'Checked',
+  'replicas.col_esperada': 'Expected',
+  'replicas.col_observada': 'Observed',
+  'replicas.modelo': 'Model {version}, trained on data up to {fecha}.',
+  'replicas.modelo_auc':
+    'Ranking skill (AUC; 0.5 is chance and 1 is perfect): {auc}; mainshocks only, {principales}.',
+
+  // Saved data when the API does not respond (014)
+  'instantanea.titulo': 'No connection to the host computer: data saved on {fecha}.',
+  'instantanea.texto':
+    'This is not live data. “Last 24 h” means the 24 h before that date, and there is no offline data for other filters. The panel retries the connection every minute.',
+  'instantanea.reintentar': 'Retry now',
+  'instantanea.comprobando': 'Checking…',
+  'cabecera.instantanea': 'OFFLINE: data saved on {fecha}',
 
   // Counts
   'recuentos.titulo': 'Counts',

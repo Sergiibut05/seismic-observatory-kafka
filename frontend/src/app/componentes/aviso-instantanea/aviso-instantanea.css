@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+/* Como la franja de REPRODUCCIÓN: borde discontinuo y texto, no solo color. */
+.banda {
+  border-block: 1px dashed var(--atencion-borde);
+  background: var(--atencion-fondo);
+  color: var(--atencion-texto);
+}
+.banda__interior {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-4);
+  max-width: var(--ancho-max);
+  margin-inline: auto;
+  padding: var(--e-2) var(--e-4);
+}
+.banda__texto {
+  flex: 1 1 24rem;
+  min-width: 0;
+  max-width: none;
+  font-size: var(--t-sm);
+}
+.banda__texto strong {
+  display: block;
+}
+.banda__boton,
+.banda__boton:hover:not(:disabled) {
+  min-height: 2.25rem;
+  border-color: currentColor;
+  color: var(--atencion-texto);
+}
+.banda__boton[aria-disabled='true'] {
+  cursor: progress;
+}

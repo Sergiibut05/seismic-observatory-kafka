@@ -1,0 +1,266 @@
+@if (!oculto()) {
+  <section
+    class="bloque"
+    aria-labelledby="titulo-replicas"
+    [attr.aria-busy]="bloque().estado === 'cargando'"
+  >
+    <div class="bloque__cab">
+      <h2 id="titulo-replicas" class="bloque__titulo">{{ i18n.tr('replicas.titulo') }}</h2>
+      <span class="bloque__nota">{{ i18n.tr('replicas.nota') }}</span>
+    </div>
+
+    <div class="bloque__cuerpo replicas">
+      @if (esReplay()) {
+        <p class="aviso" role="status">{{ i18n.tr('replicas.solo_directo') }}</p>
+      } @else {
+        <app-aviso-bloque [bloque]="bloque()" />
+
+        @if (datos(); as d) {
+          @if (ultimo(); as u) {
+            <div class="ultimo">
+              <section class="ultimo__dato" aria-labelledby="replicas-lugar">
+                <p class="ultimo__rotulo">
+                  {{
+                    i18n.tr('replicas.ultimo', { mag: i18n.magnitud(d.definicion.magnitud_sismo) })
+                  }}
+                </p>
+                <h3 id="replicas-lugar">{{ u.lugar }}</h3>
+                <p class="ultimo__meta">
+                  <strong>M {{ i18n.magnitud(u.p.magnitud) }}</strong>
+                  @if (u.pais) {
+                    · {{ u.pais }}
+                  }
+                  · {{ i18n.instante(u.p.ocurrencia) }}
+                </p>
+                <div class="ultimo__prob">
+                  <p class="ultimo__cifra">{{ u.porcentaje }}</p>
+                  <div class="ultimo__dicho">
+                    @if (u.puntos; as puntos) {
+                      <!-- La frase ya lo dice: los puntos son su dibujo. -->
+                      <span class="puntos" aria-hidden="true">
+                        @for (lleno of puntos; track $index) {
+                          <span class="punto" [class.punto--lleno]="lleno"></span>
+                        }
+                      </span>
+                    }
+                    <p class="ultimo__frase">{{ u.frase }}</p>
+                  </div>
+                </div>
+                @if (desenlace(); as e) {
+                  <p class="desenlace" [attr.data-situacion]="e.s">
+                    <strong>{{ e.titulo }}</strong> {{ e.texto }}
+                  </p>
+                }
+                <p class="ultimo__emision">{{ emision() }}</p>
+                @if (u.enMapa) {
+                  <button
+                    type="button"
+                    class="boton boton--secundario ultimo__ver"
+                    [attr.aria-pressed]="seleccionado(u.p)"
+                    (click)="verEnMapa(u.p)"
+                  >
+                    {{ i18n.tr('tabla.ver') }}
+                  </button>
+                }
+              </section>
+
+              @if (u.factores.length > 0) {
+                <section class="porque" aria-labelledby="replicas-porque">
+                  <h3 id="replicas-porque">{{ i18n.tr('replicas.porque') }}</h3>
+                  <ul>
+                    @for (f of u.factores; track f.clave) {
+                      <li [attr.data-sentido]="f.sentido">
+                        <svg viewBox="0 0 12 12" aria-hidden="true">
+                          @if (f.sentido === 'sube') {
+                            <path d="M6 2.5 10.5 9h-9z" />
+                          } @else {
+                            <path d="M6 9.5 1.5 3h9z" />
+                          }
+                        </svg>
+                        <span>
+                          {{ f.texto }}
+                          <strong>{{
+                            i18n.tr(f.sentido === 'sube' ? 'replicas.sube' : 'replicas.baja')
+                          }}</strong>
+                          <span class="porque__peso" aria-hidden="true">
+                            <span [style.inline-size.%]="f.peso * 100"></span>
+                          </span>
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                  <p class="parte__nota">{{ i18n.tr('replicas.porque_nota') }}</p>
+                </section>
+              }
+            </div>
+          } @else {
+            <p class="bloque__vacio">
+              {{ i18n.tr('replicas.vacio', { mag: i18n.magnitud(d.definicion.magnitud_sismo) }) }}
+            </p>
+          }
+
+          <p class="aviso replicas__aviso">{{ i18n.tr('replicas.aviso') }}</p>
+
+          @if (ultimo()) {
+            <div class="partes">
+              <section class="parte" aria-labelledby="replicas-anteriores">
+                <h3 id="replicas-anteriores">{{ i18n.tr('replicas.anteriores') }}</h3>
+                @if (anteriores().length > 0) {
+                  @for (g of anteriores(); track g.clave) {
+                    <h4>{{ i18n.tr(g.clave) }}</h4>
+                    <ul>
+                      @for (a of g.filas; track a.p.event_id) {
+                        <li class="anterior" [class.anterior--elegida]="seleccionado(a.p)">
+                          <span class="anterior__prob">{{ a.porcentaje }}</span
+                          >&ngsp;
+                          <span class="anterior__sismo">
+                            @if (a.enMapa) {
+                              <button
+                                type="button"
+                                [attr.aria-pressed]="seleccionado(a.p)"
+                                [attr.aria-label]="i18n.tr('replicas.ver_aria', { lugar: a.lugar })"
+                                [attr.title]="i18n.tr('tabla.ver')"
+                                (click)="verEnMapa(a.p)"
+                              >
+                                {{ a.lugar }}
+                              </button>
+                            } @else {
+                              <span>{{ a.lugar }}</span>
+                            }
+                            <small>
+                              {{ a.meta }}
+                              @if (a.retro) {
+                                · {{ i18n.tr('replicas.marca_retro') }}
+                              }
+                            </small>
+                          </span>
+                          <span class="anterior__res" [attr.data-situacion]="a.situacion">{{
+                            a.resultado
+                          }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <p class="parte__nota">{{ i18n.tr('replicas.anteriores_nota') }}</p>
+                } @else {
+                  <p class="parte__nota">{{ i18n.tr('replicas.sin_anteriores') }}</p>
+                }
+              </section>
+
+              <section class="parte" aria-labelledby="replicas-balance">
+                <h3 id="replicas-balance">{{ i18n.tr('replicas.balance') }}</h3>
+                <app-aviso-bloque [bloque]="bloqueResumen()" />
+                @if (balance(); as b) {
+                  @if (b.hay) {
+                    <p class="leyenda" aria-hidden="true">
+                      <span
+                        ><i class="leyenda__barra"></i>{{ i18n.tr('replicas.ley_ocurrio') }}</span
+                      >
+                      <span
+                        ><i class="leyenda__raya"></i>{{ i18n.tr('replicas.ley_esperado') }}</span
+                      >
+                    </p>
+                    <div class="grupo">
+                      <h4>{{ i18n.tr('replicas.por_origen') }}</h4>
+                      <ul>
+                        @for (f of b.origenes; track f.clave) {
+                          <ng-container
+                            [ngTemplateOutlet]="filaTpl"
+                            [ngTemplateOutletContext]="{ $implicit: f }"
+                          />
+                        }
+                      </ul>
+                    </div>
+                    @if (b.tramos.length > 0) {
+                      <div class="grupo">
+                        <h4>{{ i18n.tr('replicas.por_tramo') }}</h4>
+                        <ul>
+                          @for (f of b.tramos; track f.clave) {
+                            <ng-container
+                              [ngTemplateOutlet]="filaTpl"
+                              [ngTemplateOutletContext]="{ $implicit: f }"
+                            />
+                          }
+                        </ul>
+                      </div>
+                    }
+                    <p class="parte__nota">{{ i18n.tr('replicas.balance_nota') }}</p>
+                    <details class="como-tabla">
+                      <summary>
+                        {{ i18n.tr('grafico.ver_tabla', { titulo: i18n.tr('replicas.balance') }) }}
+                      </summary>
+                      <div
+                        class="tabla-scroll"
+                        tabindex="0"
+                        role="region"
+                        aria-labelledby="replicas-balance"
+                      >
+                        <table class="tabla-datos">
+                          <caption>
+                            {{
+                              i18n.tr('replicas.tabla_titulo')
+                            }}
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">{{ i18n.tr('replicas.col_grupo') }}</th>
+                              <th scope="col" class="num">{{ i18n.tr('replicas.col_casos') }}</th>
+                              <th scope="col" class="num">
+                                {{ i18n.tr('replicas.col_esperada') }}
+                              </th>
+                              <th scope="col" class="num">
+                                {{ i18n.tr('replicas.col_observada') }}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (f of b.origenes.concat(b.tramos); track f.clave) {
+                              <tr>
+                                <th scope="row">{{ f.rotulo }}</th>
+                                <td class="num">{{ i18n.entero(f.n) }}</td>
+                                <td class="num" [class.nd]="f.esperada === null">
+                                  {{ f.esperadaTexto }}
+                                </td>
+                                <td class="num" [class.nd]="f.observada === null">
+                                  {{ f.observadaTexto }}
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </details>
+                  } @else {
+                    <p class="parte__nota">
+                      {{ i18n.tr('replicas.sin_balance', { n: i18n.entero(b.pendientes) }) }}
+                    </p>
+                  }
+                }
+              </section>
+            </div>
+          }
+
+          @if (modelo(); as m) {
+            <p class="parte__nota">{{ m }}</p>
+          }
+        }
+      }
+    </div>
+  </section>
+}
+
+<ng-template #filaTpl let-f>
+  <li class="fila" [class.fila--vacia]="f.observada === null" [class.fila--pocos]="f.pocos">
+    <span class="fila__rotulo">{{ f.rotulo }}</span
+    >&ngsp;
+    <span class="fila__pista" aria-hidden="true">
+      @if (f.observada !== null) {
+        <span class="fila__barra" [style.inline-size.%]="f.observada * 100"></span>
+        <span class="fila__raya" [style.inset-inline-start.%]="f.esperada * 100"></span>
+      }
+    </span>
+    <span class="fila__valor" [class.nd]="f.observada === null">{{ f.observadaTexto }}</span
+    >&ngsp;
+    <small class="fila__detalle">{{ f.detalle }}</small>
+  </li>
+</ng-template>

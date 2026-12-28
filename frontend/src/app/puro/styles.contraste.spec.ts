@@ -42,6 +42,11 @@ const PARES: [string, string, number][] = [
   // 011: marcas de las gráficas (≥ 3:1, mínimo para elementos gráficos)
   ['barra', 'superficie', 3],
   ['barra-activa', 'superficie', 3],
+  // 014: «Por qué» va sobre la pista hundida, y la fila elegida, sobre el acento suave
+  ['tinta-suave', 'segmento-pista', 4.5],
+  ['barra', 'segmento-pista', 3],
+  ['linea-fuerte', 'segmento-pista', 3],
+  ['tinta-suave', 'acento-suave', 4.5],
 ];
 
 describe('contraste WCAG', () => {

@@ -1,0 +1,293 @@
+/* Vacío (API antigua): sin hueco en la rejilla. */
+:host:empty {
+  display: none;
+}
+.replicas {
+  display: grid;
+  gap: var(--e-6);
+  container-type: inline-size;
+}
+.replicas app-aviso-bloque:empty {
+  display: none;
+}
+h3 {
+  font-family: var(--fuente-serif);
+  font-size: var(--t-base);
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── El último: la cifra manda y todo lo demás la explica ─────────── */
+.ultimo {
+  display: grid;
+  gap: var(--e-6);
+}
+.ultimo__dato {
+  display: grid;
+  align-content: start;
+  gap: var(--e-1);
+  min-width: 0;
+}
+.ultimo__rotulo,
+.ultimo__meta,
+.ultimo__emision {
+  font-size: var(--t-sm);
+  color: var(--tinta-suave);
+}
+.ultimo__meta strong {
+  color: var(--tinta);
+}
+.ultimo__dato h3 {
+  font-size: var(--t-lg);
+  overflow-wrap: anywhere;
+}
+.ultimo__prob {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3) var(--e-6);
+  margin-block: var(--e-3);
+}
+.ultimo__cifra {
+  font-size: clamp(3.75rem, 14cqi, 5.5rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.ultimo__dicho {
+  display: grid;
+  flex: 1 1 15rem;
+  gap: var(--e-2);
+  min-width: 0;
+}
+.ultimo__frase {
+  max-width: 38ch;
+  font-size: var(--t-md);
+  line-height: 1.4;
+}
+/* Los mismos círculos que el mapa: uno por terremoto parecido. */
+.puntos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.punto {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1.5px solid var(--linea-fuerte);
+  border-radius: 50%;
+}
+.punto--lleno {
+  border-color: var(--barra);
+  background: var(--barra);
+}
+.desenlace {
+  padding-left: var(--e-3);
+  border-left: 3px solid var(--linea-fuerte);
+  font-size: var(--t-sm);
+}
+.desenlace[data-situacion='cumplida'] {
+  border-color: var(--barra);
+}
+.ultimo__ver {
+  justify-self: start;
+  margin-top: var(--e-2);
+}
+
+.porque {
+  display: grid;
+  align-content: start;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  border-radius: var(--radio);
+  background: var(--segmento-pista);
+}
+.porque ul {
+  display: grid;
+  gap: var(--e-3);
+}
+.porque li {
+  display: grid;
+  grid-template-columns: 0.8rem minmax(0, 1fr);
+  gap: var(--e-2);
+  font-size: var(--t-sm);
+}
+.porque svg {
+  width: 0.7rem;
+  margin-top: 0.35rem;
+  fill: var(--barra);
+}
+.porque [data-sentido='baja'] svg {
+  fill: var(--linea-fuerte);
+}
+.porque strong {
+  white-space: nowrap;
+}
+.porque__peso {
+  display: block;
+  height: 4px;
+  margin-top: var(--e-1);
+}
+.porque__peso span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--barra);
+}
+.porque [data-sentido='baja'] .porque__peso span {
+  background: var(--linea-fuerte);
+}
+.replicas__aviso {
+  max-width: none;
+}
+
+/* ── Anteriores ───────────────────────────────────────────────────── */
+.anterior {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--e-3);
+  padding: var(--e-2) 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: var(--t-sm);
+}
+.anterior--elegida {
+  background: var(--acento-suave);
+  box-shadow: inset 4px 0 0 var(--acento);
+}
+.anterior__prob {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.anterior__sismo {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+.anterior button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--linea-fuerte);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.anterior button:hover {
+  text-decoration-color: currentColor;
+}
+small {
+  color: var(--tinta-suave);
+  font-size: var(--t-xs);
+}
+.anterior__res {
+  color: var(--tinta-suave);
+  text-align: right;
+}
+.anterior__res[data-situacion='cumplida'] {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+/* ── Lo esperado y lo ocurrido ────────────────────────────────────── */
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-1) var(--e-4);
+  font-size: var(--t-xs);
+  color: var(--tinta-suave);
+}
+.leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+}
+.leyenda__barra {
+  width: 1.4rem;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--barra);
+}
+.leyenda__raya {
+  width: 2px;
+  height: 16px;
+  background: var(--tinta);
+}
+.grupo {
+  display: grid;
+  gap: var(--e-2);
+}
+h4 {
+  margin: 0;
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+.fila {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 3.4rem;
+  align-items: center;
+  gap: 0 var(--e-3);
+  padding-block: 0.2rem;
+  font-size: var(--t-sm);
+}
+.fila__pista {
+  position: relative;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--barra) 14%, transparent);
+}
+.fila__barra {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--barra);
+}
+/* Pocos casos: solo el contorno, para que no pese como las demás. */
+.fila--pocos .fila__barra {
+  border: 1.5px solid var(--barra);
+  background: none;
+}
+.fila--vacia .fila__pista {
+  background: none;
+  border-bottom: 1px dashed var(--linea-fuerte);
+  height: 0;
+}
+.fila__raya {
+  position: absolute;
+  inset-block: -4px;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--tinta);
+  box-shadow: 0 0 0 1.5px var(--superficie);
+}
+.fila__valor {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.fila__detalle {
+  grid-column: 2 / -1;
+}
+
+.como-tabla summary {
+  width: fit-content;
+  color: var(--tinta-suave);
+  font-size: var(--t-xs);
+  cursor: pointer;
+}
+.como-tabla[open] summary {
+  margin-bottom: var(--e-2);
+}
+
+@container (min-width: 46rem) {
+  .ultimo {
+    grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 1fr);
+  }
+}

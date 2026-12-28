@@ -17,6 +17,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { Clave } from '../../i18n/es';
 import { EventoMapa } from '../../modelos/api';
 import { FiltrosStore } from '../../nucleo/filtros.store';
+import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
 import { PanelUiStore } from '../../nucleo/panel-ui.store';
 import { TemaService } from '../../nucleo/tema.service';
@@ -83,6 +84,7 @@ const SERIES: readonly { id: SerieEscena; clave: Clave; titulo: Clave }[] = [
 })
 export class Globo {
   private readonly datos = inject(PanelDatosService);
+  private readonly instantanea = inject(InstantaneaService);
   private readonly store = inject(FiltrosStore);
   private readonly ui = inject(PanelUiStore);
   private readonly temas = inject(TemaService);
@@ -116,11 +118,16 @@ export class Globo {
   });
 
   protected readonly crudos = computed(() => this.datos.mapa().datos?.features ?? []);
+  /** 014: con datos guardados, las últimas 24 h acaban cuando se guardaron, no ahora. */
+  private finDatos(): number {
+    const guardados = this.instantanea.generadaEn();
+    return guardados === null ? Date.now() : Date.parse(guardados);
+  }
   protected readonly corte = computed(() =>
-    instanteCinta(this.posCinta() / 1000, Date.now(), this.crudos()),
+    instanteCinta(this.posCinta() / 1000, this.finDatos(), this.crudos()),
   );
   protected readonly visibles = computed(() => recortarPorHora(this.crudos(), this.corte()));
-  protected readonly marcas = computed(() => marcasCinta(this.crudos(), Date.now()));
+  protected readonly marcas = computed(() => marcasCinta(this.crudos(), this.finDatos()));
   protected readonly etiquetaCorte = computed(() =>
     formatearInstanteUtc(this.corte(), this.i18n.t()),
   );

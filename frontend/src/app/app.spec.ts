@@ -32,6 +32,8 @@ describe('App (esqueleto)', () => {
       'app-frase-filtros',
       'app-superficies',
       'app-mapa',
+      'app-aviso-instantanea',
+      'app-replicas',
       'app-tabla',
       'app-recuentos',
       'app-distribuciones',
@@ -45,9 +47,9 @@ describe('App (esqueleto)', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Observatorio');
   });
 
-  it('con la configuración válida arranca la ronda de peticiones (9 + 2 de opciones)', async () => {
+  it('con la configuración válida arranca la ronda de peticiones (11 + 2 de opciones)', async () => {
     const { http } = await montar('http://127.0.0.1:8000');
-    expect(http.match(() => true).length).toBe(11);
+    expect(http.match(() => true).length).toBe(13);
   });
 
   describe('REPRODUCCIÓN y casos sintéticos (007)', () => {

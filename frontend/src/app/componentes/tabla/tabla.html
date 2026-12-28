@@ -112,7 +112,11 @@
         >
           {{ i18n.tr('tabla.anterior') }}
         </button>
-        <span>{{ i18n.tr('tabla.pagina', { pagina: s.pagina, paginas: s.paginas }) }}</span>
+        @if (sinConexion()) {
+          <span>{{ i18n.tr('tabla.solo_guardados', { n: i18n.entero(s.ultimo) }) }}</span>
+        } @else {
+          <span>{{ i18n.tr('tabla.pagina', { pagina: s.pagina, paginas: s.paginas }) }}</span>
+        }
         <button
           type="button"
           class="boton boton--secundario"

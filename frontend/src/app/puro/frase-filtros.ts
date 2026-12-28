@@ -33,6 +33,7 @@ export function trozosFrase(
   f: FiltrosAplicados,
   t: Traductor = T_ES,
   nombrePais?: string,
+  sinConexion = false,
 ): TrozoFrase[] {
   const pais = f.pais
     ? (nombrePais && nombrePais.length > 0 ? nombrePais : nombreVisible(f.pais, t))
@@ -40,7 +41,10 @@ export function trozosFrase(
   return [
     {
       id: 'modo',
-      texto: vista.modo === 'replay' ? t('vista.replay') : t('vista.directo'),
+      texto:
+        vista.modo === 'replay'
+          ? t('vista.replay')
+          : t(sinConexion ? 'vista.guardados' : 'vista.directo'),
       campo: 'modo',
     },
     { id: 'magnitud', texto: textoMagnitud(f, t), campo: 'magnitudMin' },

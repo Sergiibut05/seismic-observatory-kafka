@@ -163,3 +163,85 @@ export interface ComparacionHistorica {
   aviso: string;
   generated_at: InstanteUtc;
 }
+
+// ── 014: probabilidad de réplica (`/replicas` y `/replicas/resumen`) ─────────
+
+/** `directo`: emitida ≤ 1 h después del sismo; `retrospectiva`: calculada más tarde. */
+export type OrigenPrediccion = 'directo' | 'retrospectiva';
+export type EstadoPrediccion = 'pendiente' | 'cumplida' | 'no_cumplida';
+
+export interface FactorReplica {
+  variable: string;
+  valor: number | null;
+  /** Aporte en log-odds frente a un sismo medio: positivo sube la probabilidad, negativo la baja. */
+  efecto: number;
+}
+
+export interface PrediccionReplica {
+  event_id: string;
+  ocurrencia: InstanteUtc;
+  emitida_en: InstanteUtc;
+  vence_en: InstanteUtc;
+  origen: OrigenPrediccion;
+  magnitud: number;
+  profundidad: number | null;
+  latitud: number;
+  longitud: number;
+  lugar: string | null;
+  pais_nombre: string | null;
+  principal: boolean;
+  /** De 0 a 1. */
+  probabilidad: number;
+  factores: FactorReplica[];
+  estado: EstadoPrediccion;
+  magnitud_replica: number | null;
+}
+
+export interface DefinicionReplica {
+  magnitud_sismo: number;
+  magnitud_replica: number;
+  radio_km: number;
+  horas: number;
+}
+
+export interface RespuestaReplicas {
+  modelo: {
+    version: string;
+    entrenado_hasta: string;
+    brier: number | null;
+    auc: number | null;
+    auc_principales: number | null;
+  } | null;
+  definicion: DefinicionReplica;
+  aviso: string;
+  predicciones: PrediccionReplica[];
+  total: number;
+  generated_at: InstanteUtc;
+}
+
+/** Predicciones ya comprobadas de un origen: cuántas réplicas se esperaban y cuántas hubo. */
+export interface BalanceReplicas {
+  verificadas: number;
+  pendientes: number;
+  esperadas: number;
+  observadas: number;
+  tasa_esperada: number | null;
+  tasa_observada: number | null;
+  brier: number | null;
+}
+
+export interface TramoCalibracion {
+  desde: number;
+  hasta: number;
+  n: number;
+  esperada: number | null;
+  observada: number | null;
+}
+
+export interface ResumenReplicas {
+  directo: BalanceReplicas;
+  retrospectiva: BalanceReplicas;
+  /** Tramos de probabilidad con los dos orígenes juntos; vacío si no hay nada comprobado. */
+  calibracion: TramoCalibracion[];
+  generated_at: InstanteUtc;
+}

@@ -43,6 +43,8 @@ describe('ApiService + cabeceras.interceptor', () => {
       [() => api.distribucionMagnitud(), '/distribuciones/magnitud'],
       [() => api.distribucionProfundidad(), '/distribuciones/profundidad'],
       [() => api.comparacionHistorica('magnitud_min=5'), '/comparacion-historica?magnitud_min=5'],
+      [() => api.replicas('limite=40'), '/replicas?limite=40'],
+      [() => api.replicasResumen(), '/replicas/resumen'],
     ];
     for (const [llamar, ruta] of llamadas) {
       (llamar() as { subscribe: () => void }).subscribe();
