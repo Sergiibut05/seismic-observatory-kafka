@@ -186,13 +186,10 @@ export const EN: Record<Clave, string> = {
 
   // 3D globe
   'globo.aria':
-    '3D globe with the filtered events. Size and height show magnitude; body colour shows depth, as on the flat map. Red pulses mark the 60 most recent earthquakes. Drag to rotate, scroll to zoom, click a point to select it or a country to filter. The events table is the accessible alternative.',
+    '3D globe with the filtered events. Size and height show magnitude; body colour shows depth, as on the flat map. Red pulses mark the 60 most recent earthquakes. Drag to rotate, scroll to zoom, click a point to select it or a country to centre it and see only its data. The events table is the accessible alternative.',
   'globo.cargando': 'Loading the globe…',
   'globo.sin_webgl': 'This browser cannot draw the 3D globe (it needs WebGL). Use the “Flat” view.',
   'globo.inactivo': '3D globe not available in this environment.',
-  'globo.m2': 'M 2',
-  'globo.m5': 'M 5',
-  'globo.m7': 'M 7',
   'cinta.aria': 'Local clip of the last 24 hours; does not query the API',
   'cinta.etiqueta': 'Until',
 
@@ -205,10 +202,14 @@ export const EN: Record<Clave, string> = {
   'estado.corto_replay': 'Replayed',
   'tema.papel': 'Paper',
   'tema.noche': 'Night',
-  'escena.cifra_vs': '{hoy} vs {media}',
-  'escena.cifra_rotulo': 'today / 2025 average',
-  'escena.cifra_aviso': 'The latest period may still be incomplete.',
-  'escena.grafica': 'Scene chart',
+  'escena.mundo': 'Whole world',
+  'escena.ver_mundo': 'Show whole world',
+  'escena.mayor': 'Largest:',
+  'escena.pais_sin_datos':
+    '{pais}: no recorded earthquakes assigned to it. The figures cover the whole world.',
+  'escena.pais_sin_conexion':
+    'While offline the data cannot be filtered by {pais}. The figures cover the whole world.',
+  'escena.grafica': 'Chart',
   'escena.serie_hora': 'Hour',
   'escena.serie_magnitud': 'Magnitude',
   'escena.serie_profundidad': 'Depth',

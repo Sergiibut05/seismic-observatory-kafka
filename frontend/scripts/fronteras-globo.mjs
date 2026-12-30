@@ -81,12 +81,27 @@ for (const f of geo.features) {
   const { type, coordinates } = f.geometry;
   antes += contar(coordinates);
   const poligonos = (type === 'Polygon' ? [coordinates] : coordinates).map(simplificarPoligono).filter(Boolean);
-  if (!poligonos.length) continue;
+  const propiedades = {
+    ADM0_A3: f.properties?.ADM0_A3 ?? null,
+    NOMBRE: f.properties?.NAME_ES ?? f.properties?.ADMIN ?? null,
+  };
+  // Demasiado pequeño para dibujarlo (Tonga, Guam…): queda su punto, para poder centrarlo y rotularlo.
+  if (!poligonos.length) {
+    const exteriores = (type === 'Polygon' ? [coordinates] : coordinates).map((p) => p[0]);
+    const mayor = exteriores.reduce((a, b) => (area(b) > area(a) ? b : a));
+    const suma = mayor.reduce((s, p) => [s[0] + p[0], s[1] + p[1]], [0, 0]);
+    features.push({
+      type: 'Feature',
+      properties: { ...propiedades, CENTRO: redondear(suma.map((v) => v / mayor.length)) },
+      geometry: null,
+    });
+    continue;
+  }
   const coords = poligonos.length === 1 ? poligonos[0] : poligonos;
   despues += contar(coords);
   features.push({
     type: 'Feature',
-    properties: { ADM0_A3: f.properties?.ADM0_A3 ?? null },
+    properties: propiedades,
     geometry: { type: poligonos.length === 1 ? 'Polygon' : 'MultiPolygon', coordinates: coords },
   });
 }

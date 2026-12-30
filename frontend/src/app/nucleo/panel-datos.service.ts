@@ -1,5 +1,5 @@
 import { Injectable, WritableSignal, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription, finalize, throwError, timeout } from 'rxjs';
+import { Observable, Subscription, finalize, tap, throwError, timeout } from 'rxjs';
 import {
   ComparacionHistorica,
   Distribucion,
@@ -90,6 +90,9 @@ export class PanelDatosService {
   readonly replicas = signal<Bloque<RespuestaReplicas>>(bloqueInicial());
   readonly replicasResumen = signal<Bloque<ResumenReplicas>>(bloqueInicial());
 
+  /** 016: con qué filtros se pidió lo que hay en `mapa`; mientras llega otra cosa, no son los aplicados. */
+  readonly filtrosDelMapa = signal<FiltrosAplicados | null>(null);
+
   // Opciones de los selectores: sin filtros, solo al arrancar (fuera de la ronda de 60 s).
   readonly opcionesPais = signal<Bloque<RecuentosPais>>(bloqueInicial());
   readonly opcionesSubregion = signal<Bloque<RecuentosSubregion>>(bloqueInicial());
@@ -143,9 +146,11 @@ export class PanelDatosService {
     const tareas: Promise<void>[] = [
       this.cargar('status', this.status, () => this.api.status()),
       this.cargar('mapa', this.mapa, () =>
-        this.api.eventosMapa(
-          aQuery(filtrosMapa(f, vista, this.reloj()).filtros, 'completo', {}, undefined, vista),
-        ),
+        this.api
+          .eventosMapa(
+            aQuery(filtrosMapa(f, vista, this.reloj()).filtros, 'completo', {}, undefined, vista),
+          )
+          .pipe(tap(() => this.filtrosDelMapa.set(f))),
       ),
       this.cargarTabla(),
       this.cargar('porPais', this.porPais, () => this.api.recuentosPais(q())),

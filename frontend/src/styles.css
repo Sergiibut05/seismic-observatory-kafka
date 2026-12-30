@@ -390,6 +390,31 @@ app-comparacion > .bloque {
   color: var(--tinta);
 }
 
+/* Valor (barra) frente a su referencia (raya), desde cero. */
+.objetivo {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 2rem;
+  max-width: 12rem;
+  height: 10px;
+  margin-left: var(--e-2);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--barra) 14%, transparent);
+}
+.objetivo__barra {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 2px;
+  background: var(--barra);
+}
+.objetivo__raya {
+  position: absolute;
+  inset-block: -5px;
+  width: 2px;
+  background: var(--tinta);
+}
+
 /* ── Avisos (nunca solo color: llevan texto o icono propio) ───────── */
 .aviso {
   padding: var(--e-2) var(--e-3);

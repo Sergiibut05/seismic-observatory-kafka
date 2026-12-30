@@ -1,10 +1,5 @@
 <div class="globo">
-  <div
-    #lienzo
-    class="globo__lienzo"
-    role="img"
-    [attr.aria-label]="i18n.tr('globo.aria')"
-  ></div>
+  <div #lienzo class="globo__lienzo" role="img" [attr.aria-label]="i18n.tr('globo.aria')"></div>
 
   @switch (estado()) {
     @case ('cargando') {
@@ -21,61 +16,106 @@
   }
 
   @if (estado() === 'listo') {
-    <div class="globo__leyenda lamina" aria-hidden="true">
-      <p class="globo__leyenda-titulo">{{ i18n.tr('globo.leyenda_altura') }}</p>
-      <ul class="globo__columnas">
-        @for (c of columnasLeyenda; track c.etiqueta) {
-          <li>
-            <span class="globo__columna" [style.height.px]="c.alto"></span>
-            <span>{{ c.etiqueta }}</span>
-          </li>
-        }
-      </ul>
-      <p class="globo__leyenda-titulo">{{ i18n.tr('mapa.leyenda_color') }}</p>
-      <ul class="globo__escala" [attr.aria-label]="i18n.tr('mapa.leyenda_escala_aria')">
-        @for (i of intervalos; track i.etiqueta) {
-          <li>
-            <span class="globo__tramo" [style.background]="i.color"></span>
-          </li>
-        }
-      </ul>
-      <p class="globo__extremos">
-        <span>{{ i18n.tr('mapa.superficie') }}</span>
-        <span>{{ i18n.tr('mapa.mas_profundo') }}</span>
-      </p>
-    </div>
-
-    <div class="globo__cifra lamina">
-      @if (esReplay()) {
-        <p class="globo__cifra-valor">{{ i18n.tr('vista.replay') }}</p>
-      } @else if (cifras(); as c) {
-        <p class="globo__cifra-valor">{{ i18n.tr('escena.cifra_vs', { hoy: c.ultimas24h, media: c.mediaDiaria2025 }) }}</p>
-        <p class="globo__cifra-rotulo">{{ i18n.tr('escena.cifra_rotulo') }}</p>
-        <p class="globo__cifra-aviso">{{ i18n.tr('escena.cifra_aviso') }}</p>
-      }
-    </div>
-
-    <details class="globo__grafica lamina" [open]="graficaAbierta">
-      <summary>{{ i18n.tr('escena.grafica') }}</summary>
-      <div class="globo__series" role="group">
-        @for (s of series; track s.id) {
-          <button
-            type="button"
-            class="globo__serie"
-            [attr.aria-pressed]="serie() === s.id"
-            (click)="serie.set(s.id)"
-          >
-            {{ i18n.tr(s.clave) }}
+    <!-- 016: lo principal, arriba a la izquierda: de dónde, cuántos y el mayor; debajo, la gráfica. -->
+    <section class="globo__panel lamina" aria-labelledby="globo-lugar">
+      <div class="globo__cab">
+        <h3 id="globo-lugar">{{ lugar() }}</h3>
+        @if (hayPais()) {
+          <button type="button" class="globo__quitar" (click)="quitarPais()">
+            {{ i18n.tr('escena.ver_mundo') }}
           </button>
         }
       </div>
-      <app-grafico-barras
-        [titulo]="i18n.tr(tituloSerie())"
-        [datos]="barras()"
-        orientacion="vertical"
-        [unidad]="i18n.tr('grafico.eventos')"
-      />
-    </details>
+      @if (notaPais(); as nota) {
+        <p class="globo__nota" role="status">{{ nota }}</p>
+      }
+      <p class="globo__total">
+        <strong>{{ total() ?? '–' }}</strong
+        >&ngsp;<span>{{ i18n.tr(rotuloTotal()) }}</span>
+      </p>
+      @if (!alDia()) {
+        <p class="globo__contexto">
+          @if (cargando()) {
+            {{ i18n.tr('aviso.cargando') }}
+          }
+        </p>
+      } @else if (!enElFinal()) {
+        <p class="globo__contexto">{{ i18n.tr('cinta.etiqueta') }} {{ etiquetaCorte() }}</p>
+      } @else if (!esReplay() && actividad(); as a) {
+        <p class="globo__contexto">{{ a.contexto }}</p>
+      }
+      @if (alDia() && mayor(); as m) {
+        <p class="globo__contexto">
+          {{ i18n.tr('escena.mayor') }}
+          <button type="button" class="globo__mayor" (click)="verEvento(m.id)">
+            M {{ m.valor }}, {{ m.lugar }}</button
+          >, {{ m.hora }}
+        </p>
+      }
+      <details class="globo__grafica" [open]="graficaAbierta">
+        <summary>{{ i18n.tr('escena.grafica') }}</summary>
+        <div class="globo__series" role="group" [attr.aria-label]="i18n.tr('escena.grafica')">
+          @for (s of series; track s.id) {
+            <button
+              type="button"
+              class="globo__serie"
+              [attr.aria-pressed]="serie() === s.id"
+              (click)="serie.set(s.id)"
+            >
+              {{ i18n.tr(s.clave) }}
+            </button>
+          }
+        </div>
+        <app-grafico-barras
+          [titulo]="i18n.tr(tituloSerie())"
+          [datos]="barras()"
+          orientacion="vertical"
+          [alto]="84"
+          [unidad]="i18n.tr('grafico.eventos')"
+        />
+      </details>
+    </section>
+
+    <div class="globo__lado">
+      <div class="globo__leyenda lamina" aria-hidden="true">
+        <p class="globo__rotulo">{{ i18n.tr('globo.leyenda_altura') }}</p>
+        <ul class="globo__columnas">
+          @for (c of columnasLeyenda; track c.etiqueta) {
+            <li>
+              <span class="globo__columna" [style.height.px]="c.alto"></span>
+              <span>{{ c.etiqueta }}</span>
+            </li>
+          }
+        </ul>
+        <p class="globo__rotulo">{{ i18n.tr('mapa.leyenda_color') }}</p>
+        <ul class="globo__escala" [attr.aria-label]="i18n.tr('mapa.leyenda_escala_aria')">
+          @for (i of intervalos; track i.etiqueta) {
+            <li>
+              <span class="globo__tramo" [style.background]="i.color"></span>
+            </li>
+          }
+        </ul>
+        <p class="globo__extremos">
+          <span>{{ i18n.tr('mapa.superficie') }}</span>
+          <span>{{ i18n.tr('mapa.mas_profundo') }}</span>
+        </p>
+      </div>
+      @if (!esReplay() && frente2025(); as f) {
+        <div class="globo__cifra lamina">
+          <p class="globo__rotulo">{{ i18n.tr('kpi.frente', { mag: f.magnitud }) }}</p>
+          <p class="globo__cifra-valor">
+            {{ f.valor }}
+            @if (f.barra; as b) {
+              <span class="objetivo" aria-hidden="true">
+                <span class="objetivo__barra" [style.inline-size.%]="b.valor"></span>
+                <span class="objetivo__raya" [style.inset-inline-start.%]="b.referencia"></span>
+              </span>
+            }
+          </p>
+          <p class="globo__contexto">{{ f.contexto }}</p>
+        </div>
+      }
+    </div>
 
     <div class="globo__cinta lamina">
       <label class="globo__cinta-etiqueta" [attr.for]="'cinta-pos'">

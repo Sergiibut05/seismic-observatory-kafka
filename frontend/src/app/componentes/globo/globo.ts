@@ -20,6 +20,7 @@ import { FiltrosStore } from '../../nucleo/filtros.store';
 import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
 import { PanelUiStore } from '../../nucleo/panel-ui.store';
+import { ResumenService } from '../../nucleo/resumen.service';
 import { TemaService } from '../../nucleo/tema.service';
 import { INTERVALOS_PROFUNDIDAD } from '../../puro/escalas';
 import {
@@ -30,7 +31,9 @@ import {
   normalizarLng,
   zoomDesdeAltitud,
 } from '../../puro/mundo';
+import { nombreVisible } from '../../puro/filtros';
 import { formatearInstanteUtc, formatearMagnitud } from '../../puro/formato';
+import { altitudParaPais, encuadrePais } from '../../puro/pais-globo';
 import {
   AnilloGlobo,
   PaisGlobo,
@@ -47,7 +50,6 @@ import {
   puntosGlobo,
   recortarPorHora,
 } from '../../puro/globo';
-import { cifrasComparacion } from '../../puro/texto-comparacion';
 import { GraficoBarras } from '../grafico-barras/grafico-barras';
 import type { CapaColumnas } from './mallas';
 import { precargarGlobo, soportaWebgl, texturaTierra } from './precarga';
@@ -58,8 +60,17 @@ export const GLOBO_HABILITADO = new InjectionToken<boolean>('GLOBO_HABILITADO', 
 });
 
 const PIXEL_RATIO_MAX = 1.5;
+const VUELO_MS = 900;
 /** Altitud mínima al abrir: aunque el plano estuviera muy cerca, el globo se reconoce como globo. */
 const ALTITUD_APERTURA_MIN = 0.9;
+/** Rótulo sobre el globo: el nombre del país o la magnitud del evento elegido. */
+interface RotuloGlobo {
+  lat: number;
+  lng: number;
+  alt: number;
+  clase: 'globo-pais' | 'globo-magnitud';
+  texto: string;
+}
 /** Altura en px de la columna M7 en la leyenda. */
 const LEYENDA_ALTO_PX = 34;
 /** Margen alrededor de cada columna para acertar el clic (las agujas miden 1–3 px). */
@@ -84,6 +95,7 @@ const SERIES: readonly { id: SerieEscena; clave: Clave; titulo: Clave }[] = [
 })
 export class Globo {
   private readonly datos = inject(PanelDatosService);
+  private readonly resumen = inject(ResumenService);
   private readonly instantanea = inject(InstantaneaService);
   private readonly store = inject(FiltrosStore);
   private readonly ui = inject(PanelUiStore);
@@ -112,9 +124,48 @@ export class Globo {
   }));
 
   protected readonly esReplay = computed(() => this.store.vista().modo === 'replay');
-  protected readonly cifras = computed(() => {
-    const d = this.datos.comparacion().datos;
-    return d ? cifrasComparacion(d, this.i18n.t()) : null;
+  protected readonly frente2025 = this.resumen.frente2025;
+  /** Al cambiar de país, lo dibujado sigue siendo lo de antes hasta que contesta la API. */
+  protected readonly alDia = computed(
+    () => this.instantanea.activa() || this.datos.filtrosDelMapa() === this.store.aplicados(),
+  );
+  protected readonly cargando = computed(() => this.datos.mapa().estado === 'cargando');
+  protected readonly enElFinal = computed(() => this.posCinta() >= 1000);
+  /** Con la cinta al final, la cifra es la de la API; si no, lo que queda dibujado. */
+  protected readonly total = computed(() => {
+    const total = this.datos.mapa().datos?.total;
+    if (total === undefined || !this.alDia()) return null;
+    return this.i18n.entero(this.enElFinal() ? total : this.visibles().length);
+  });
+  protected readonly rotuloTotal = computed<Clave>(() => {
+    if (this.esReplay()) return 'estado.eventos_replay';
+    return this.datos.mapaUltimas24h() ? 'kpi.act' : 'kpi.act_periodo';
+  });
+  protected readonly actividad = this.resumen.actividad;
+  protected readonly mayor = computed(() => this.resumen.elMayor(this.visibles()));
+
+  /** País marcado. Casi siempre es el del filtro; no lo es si no tiene datos con los que filtrar. */
+  protected readonly marcado = signal<PaisGlobo | null>(null);
+  private codigoSeguido: string | null = null;
+  /** De dónde son las cifras: país o subregión del filtro, o todo el mundo. */
+  protected readonly lugar = computed(() => {
+    const t = this.i18n.t();
+    const { pais, subregion } = this.store.aplicados();
+    if (pais) {
+      const enCatalogo = this.datos
+        .opcionesPais()
+        .datos?.categorias.find((c) => c.codigo === pais)?.nombre;
+      return nombreVisible(enCatalogo ?? this.marcado()?.properties.NOMBRE ?? pais, t);
+    }
+    return subregion ? nombreVisible(subregion, t) : t('escena.mundo');
+  });
+  protected readonly hayPais = computed(() => !!this.store.aplicados().pais || !!this.marcado());
+  /** Por qué las cifras no son del país marcado. */
+  protected readonly notaPais = computed(() => {
+    const p = this.marcado()?.properties;
+    if (!p?.NOMBRE || p.ADM0_A3 === this.store.aplicados().pais) return null;
+    const clave = this.instantanea.activa() ? 'escena.pais_sin_conexion' : 'escena.pais_sin_datos';
+    return this.i18n.tr(clave, { pais: p.NOMBRE });
   });
 
   protected readonly crudos = computed(() => this.datos.mapa().datos?.features ?? []);
@@ -147,6 +198,7 @@ export class Globo {
   private enPantalla = true;
   private destruido = false;
   private ultimoClicColumna = 0;
+  private finVuelo: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     // Pase lo que pase (también sin WebGL), el panel espera a este aviso para revelar la escena.
@@ -162,6 +214,13 @@ export class Globo {
       const id = this.store.eventoSeleccionado();
       if (this.estado() !== 'listo') return;
       untracked(() => this.centrar(id));
+    });
+
+    // El país del filtro se marca igual venga de un clic en el globo o del formulario.
+    effect(() => {
+      const codigo = this.store.aplicados().pais ?? null;
+      if (this.estado() !== 'listo') return;
+      untracked(() => this.seguirFiltro(codigo));
     });
 
     effect(() => {
@@ -181,6 +240,7 @@ export class Globo {
     this.destroyRef.onDestroy(() => {
       if (this.ui.capturarVista) this.ui.capturarVista = null;
       this.destruido = true;
+      clearTimeout(this.finVuelo);
       this.observador?.disconnect();
       this.visibilidad?.disconnect();
       document.removeEventListener('visibilitychange', this.alCambiarPestana);
@@ -245,17 +305,13 @@ export class Globo {
         .htmlLat('lat')
         .htmlLng('lng')
         .htmlAltitude('alt')
-        .htmlElement((d: object) => this.nodoMagnitud(d as { texto: string }))
+        .htmlElement((d: object) => this.nodoRotulo(d as RotuloGlobo))
         .htmlTransitionDuration(0)
         .onGlobeClick((c: { lat: number; lng: number }, ev: MouseEvent) => this.alClicGlobo(c, ev));
 
       // Arranca mirando lo que miraba el plano y se asienta con un ligero alejamiento.
       const v = this.ui.vistaMundo;
-      const altitud = Math.max(
-        v.zoom === null ? altitudDesdeZoom(2) : altitudDesdeZoom(v.zoom),
-        ALTITUD_APERTURA_MIN,
-        altitudParaAncho(el.clientWidth, el.clientHeight),
-      );
+      const altitud = this.altitudApertura(altitudDesdeZoom(v.zoom ?? 2));
       const destino = { lat: v.lat, lng: normalizarLng(v.lng), altitude: altitud };
       if (this.movimientoReducido) globo.pointOfView(destino);
       else {
@@ -356,30 +412,34 @@ export class Globo {
         this.store.eventoSeleccionado(),
       );
     }
-    this.pintarMagnitud(puntos);
+    this.pintarRotulos(puntos);
   }
 
-  private pintarMagnitud(puntos: PuntoGlobo[]): void {
+  private pintarRotulos(puntos: PuntoGlobo[]): void {
     if (!this.globo) return;
+    const rotulos: RotuloGlobo[] = [];
+    const pais = this.marcado();
+    const sitio = pais && encuadrePais(pais)?.rotulo;
+    if (sitio && pais.properties.NOMBRE) {
+      rotulos.push({ ...sitio, alt: 0.01, clase: 'globo-pais', texto: pais.properties.NOMBRE });
+    }
     const id = this.store.eventoSeleccionado();
     const p = id ? puntos.find((x) => x.id === id) : undefined;
-    this.globo.htmlElementsData(
-      p
-        ? [
-            {
-              lat: p.lat,
-              lng: p.lng,
-              alt: p.altura + 0.02,
-              texto: formatearMagnitud(p.props.magnitud, this.i18n.t()),
-            },
-          ]
-        : [],
-    );
+    if (p) {
+      rotulos.push({
+        lat: p.lat,
+        lng: p.lng,
+        alt: p.altura + 0.02,
+        clase: 'globo-magnitud',
+        texto: formatearMagnitud(p.props.magnitud, this.i18n.t()),
+      });
+    }
+    this.globo.htmlElementsData(rotulos);
   }
 
-  private nodoMagnitud(d: { texto: string }): HTMLElement {
+  private nodoRotulo(d: RotuloGlobo): HTMLElement {
     const el = document.createElement('div');
-    el.className = 'globo-magnitud';
+    el.className = d.clase;
     el.textContent = d.texto;
     return el;
   }
@@ -440,13 +500,89 @@ export class Globo {
     // El mismo clic ya seleccionó una columna: no es un clic en el país de debajo.
     if (performance.now() - this.ultimoClicColumna < 500) return;
     const pais = paisEnPunto(this.paises, coords.lat, coords.lng);
-    this.globo?.polygonsData(pais ? [pais] : []);
-    const codigo = pais?.properties.ADM0_A3;
-    if (!codigo) return;
+    if (!pais) {
+      if (this.hayPais()) this.quitarPais();
+      return;
+    }
+    this.store.eventoSeleccionado.set(null);
+    this.marcar(pais);
+    this.encuadrar(pais);
+    // La copia sin conexión solo cubre los filtros por defecto: se marca, pero no se filtra.
+    if (this.instantanea.activa()) return;
+    const codigo = pais.properties.ADM0_A3;
     const opciones = this.datos.opcionesPais().datos?.categorias ?? [];
-    if (!opciones.some((c) => c.codigo === codigo)) return;
+    this.filtrarPais(codigo && opciones.some((c) => c.codigo === codigo) ? codigo : '');
+  }
+
+  protected quitarPais(): void {
+    this.marcar(null);
+    this.filtrarPais('');
+    this.volar({ altitude: this.altitudApertura(altitudDesdeZoom(2)) });
+  }
+
+  private filtrarPais(codigo: string): void {
+    if ((this.store.aplicados().pais ?? '') === codigo) return;
     this.store.editar({ pais: codigo });
     this.store.aplicarYa();
+  }
+
+  private seguirFiltro(codigo: string | null): void {
+    const anterior = this.codigoSeguido;
+    if (codigo === anterior) return;
+    this.codigoSeguido = codigo;
+    if (!codigo) {
+      if (this.marcado()?.properties.ADM0_A3 === anterior) this.marcar(null);
+      return;
+    }
+    const pais = this.paises.find((p) => p.properties.ADM0_A3 === codigo) ?? null;
+    if (pais && pais === this.marcado()) return; // ya lo hizo el clic
+    this.marcar(pais);
+    if (pais && !this.store.eventoSeleccionado()) this.encuadrar(pais);
+  }
+
+  private marcar(pais: PaisGlobo | null): void {
+    this.marcado.set(pais);
+    this.globo?.polygonsData(pais?.geometry ? [pais] : []);
+    this.pintarRotulos((this.globo?.pointsData() ?? []) as PuntoGlobo[]);
+  }
+
+  private encuadrar(pais: PaisGlobo): void {
+    const el = this.lienzo()?.nativeElement;
+    const e = encuadrePais(pais);
+    if (!e || !el) return;
+    this.volar({
+      ...e.centro,
+      altitude: altitudParaPais(e.radio, el.clientWidth, el.clientHeight),
+    });
+  }
+
+  private volar(destino: { lat?: number; lng?: number; altitude: number }): void {
+    if (!this.globo) return;
+    const controles = this.globo.controls() as unknown as {
+      autoRotate: boolean;
+      enableDamping: boolean;
+    };
+    controles.autoRotate = false;
+    // Sin inercia durante el vuelo: la del giro desviaría el destino, más cuanto más lento el equipo.
+    controles.enableDamping = false;
+    const ms = this.movimientoReducido ? 0 : VUELO_MS;
+    this.globo.pointOfView(destino, ms);
+    clearTimeout(this.finVuelo);
+    this.finVuelo = setTimeout(() => (controles.enableDamping = true), ms + 100);
+  }
+
+  /** El globo entero cabe y se reconoce como globo. */
+  private altitudApertura(altitud: number): number {
+    const el = this.lienzo()?.nativeElement;
+    return Math.max(
+      altitud,
+      ALTITUD_APERTURA_MIN,
+      el ? altitudParaAncho(el.clientWidth, el.clientHeight) : 0,
+    );
+  }
+
+  protected verEvento(id: string): void {
+    this.store.eventoSeleccionado.set(id);
   }
 
   private etiquetaPunto(p: PuntoGlobo): string {
@@ -458,15 +594,11 @@ export class Globo {
     if (!globo) return;
     const puntos = globo.pointsData() as PuntoGlobo[];
     if (this.capa && this.mallas) this.mallas.actualizarColumnas(this.capa, globo, puntos, id);
-    this.pintarMagnitud(puntos);
+    this.pintarRotulos(puntos);
     if (!id) return;
     const punto = puntos.find((p) => p.id === id);
     if (!punto) return;
-    (globo.controls() as unknown as { autoRotate: boolean }).autoRotate = false;
-    globo.pointOfView(
-      { lat: punto.lat, lng: punto.lng, altitude: 1.4 },
-      this.movimientoReducido ? 0 : 900,
-    );
+    this.volar({ lat: punto.lat, lng: punto.lng, altitude: 1.4 });
   }
 
   private guardarVista(): void {

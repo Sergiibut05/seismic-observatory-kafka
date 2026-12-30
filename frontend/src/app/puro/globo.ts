@@ -214,7 +214,12 @@ export function instanteCinta(pos: number, ahoraMs: number, features: readonly E
 
 export interface PaisGlobo {
   type: 'Feature';
-  properties: { ADM0_A3: string | null };
+  properties: {
+    ADM0_A3: string | null;
+    NOMBRE?: string | null;
+    /** [lng, lat] de los países sin polígono, demasiado pequeños para dibujarlos (016). */
+    CENTRO?: [number, number];
+  };
   geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] } | null;
 }
 
@@ -232,7 +237,7 @@ export function puntoEnAnillo(lng: number, lat: number, anillo: readonly number[
   return dentro;
 }
 
-function anillosDe(geometry: NonNullable<PaisGlobo['geometry']>): number[][][][] {
+export function anillosDe(geometry: NonNullable<PaisGlobo['geometry']>): number[][][][] {
   return geometry.type === 'Polygon'
     ? [geometry.coordinates as number[][][]]
     : (geometry.coordinates as number[][][][]);

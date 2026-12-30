@@ -216,6 +216,21 @@ describe('PanelDatosService', () => {
     await ronda;
   });
 
+  it('sabe con qué filtros se pidió el mapa: los nuevos solo cuentan al llegar su respuesta', async () => {
+    const { http, datos, store } = await preparar();
+    let ronda = datos.rondaCompleta();
+    responderTodas(http);
+    await ronda;
+    expect(datos.filtrosDelMapa()).toBe(store.aplicados());
+    store.editar({ pais: 'ARG' });
+    store.aplicarYa();
+    ronda = datos.rondaCompleta();
+    expect(datos.filtrosDelMapa()).not.toBe(store.aplicados());
+    responderTodas(http);
+    await ronda;
+    expect(datos.filtrosDelMapa()).toBe(store.aplicados());
+  });
+
   it('la tendencia no se repite en cada ronda: a los 10 minutos o si cambian los filtros', async () => {
     const { http, datos, store } = await preparar();
     const pedidas = async () => {

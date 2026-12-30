@@ -43,22 +43,27 @@
 }
 
 /* ── Leyenda ──────────────────────────────────────────────────────── */
-.globo__leyenda {
+/* Leyenda y comparación, en una columna a la derecha: la izquierda es del panel. */
+.globo__lado {
   position: absolute;
-  left: var(--hueco);
+  right: var(--hueco);
   bottom: var(--hueco);
   z-index: 4;
+  display: grid;
+  gap: var(--e-2);
   width: 13.5rem;
-  padding: var(--e-3);
-  font-size: var(--t-xs);
   pointer-events: none;
 }
-.globo__leyenda-titulo {
+.globo__leyenda {
+  padding: var(--e-3);
+  font-size: var(--t-xs);
+}
+.globo__rotulo {
   margin: 0 0 var(--e-1);
   color: var(--escena-tinta-suave);
   font-size: 0.7rem;
 }
-.globo__leyenda-titulo + .globo__escala {
+.globo__rotulo + .globo__escala {
   margin-top: 0;
 }
 .globo__columnas {
@@ -105,70 +110,114 @@
   font-size: 0.65rem;
 }
 
-/* ── Cifra de comparación ─────────────────────────────────────────── */
-.globo__cifra {
-  position: absolute;
-  right: var(--hueco);
-  bottom: var(--hueco);
-  z-index: 4;
-  width: 13.5rem;
-  padding: var(--e-3);
-  pointer-events: none;
+/* ── Panel principal: lugar, cifra y gráfica (016) ────────────────── */
+/* Sobre el globo basta el papel de la lámina: sin marco. */
+.globo .lamina {
+  border-color: transparent;
 }
-.globo__cifra-valor {
-  margin: 0;
-  max-width: none;
-  color: var(--escena-tinta);
-  font-size: var(--t-lg);
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-}
-.globo__cifra-rotulo,
-.globo__cifra-aviso {
-  margin: 2px 0 0;
-  max-width: none;
-  color: var(--escena-tinta-suave);
-  font-size: 0.7rem;
-}
-
-/* ── Gráfica de la escena ─────────────────────────────────────────── */
-.globo__grafica {
+.globo__panel {
   position: absolute;
   left: var(--hueco);
   top: 3.5rem;
   z-index: 4;
-  width: min(22rem, calc(100% - 2 * var(--hueco)));
-  padding: var(--e-2) var(--e-3) var(--e-3);
+  width: min(21rem, calc(100% - 2 * var(--hueco)));
+  padding: var(--e-3) var(--e-4);
   --tinta: var(--escena-tinta);
   --tinta-suave: var(--escena-tinta-suave);
-  --linea: color-mix(in srgb, var(--tinta) 10%, transparent);
-  --linea-fuerte: color-mix(in srgb, var(--tinta) 30%, transparent);
   --superficie: transparent;
 }
-.globo__grafica:not([open]) {
-  width: auto;
+.globo__cab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-3);
 }
-.globo__grafica .grafico__svg {
-  max-height: 8.5rem;
+.globo__cab h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+.globo__quitar,
+.globo__mayor {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--escena-tinta);
+  font: inherit;
+  font-size: var(--t-xs);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.globo__quitar:hover,
+.globo__mayor:hover {
+  color: var(--escena-acento);
+}
+.globo__nota,
+.globo__total,
+.globo__contexto {
+  max-width: none;
+  margin: 0;
+  color: var(--escena-tinta-suave);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+}
+.globo__nota {
+  margin-top: var(--e-1);
+  color: var(--atencion-texto);
+}
+.globo__total strong {
+  margin-right: 0.2em;
+  color: var(--escena-tinta);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.globo__total span {
+  text-transform: lowercase;
+}
+.globo__grafica {
+  margin-top: var(--e-2);
 }
 .globo__grafica summary {
   cursor: pointer;
   color: var(--escena-tinta-suave);
   font-size: var(--t-xs);
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 .globo__series {
   margin: var(--e-2) 0;
+}
+/* La leyenda de las barras a cero no cabe aquí; el tooltip y la tabla ya lo dicen. */
+.globo__grafica .grafico__leyenda {
+  display: none;
+}
+
+/* ── Frente a 2025 ────────────────────────────────────────────────── */
+.globo__cifra {
+  padding: var(--e-3);
+}
+.globo__cifra-valor {
+  display: flex;
+  align-items: center;
+  max-width: none;
+  margin: 0;
+  color: var(--escena-tinta);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
 /* ── Cinta de 24 h ────────────────────────────────────────────────── */
 .globo__cinta {
   position: absolute;
   bottom: var(--hueco);
-  left: calc(13.5rem + 2 * var(--hueco));
+  left: var(--hueco);
   right: calc(13.5rem + 2 * var(--hueco));
   z-index: 4;
   padding: var(--e-2) var(--e-4) var(--e-3);
@@ -296,6 +345,21 @@
   pointer-events: none;
   transform: translateY(-1.1rem);
 }
+/* Nombre del país elegido: tinta con halo del fondo, legible sobre las columnas. */
+.globo-pais {
+  max-width: 14rem;
+  color: var(--escena-tinta);
+  font-family: var(--fuente-serif);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow:
+    0 0 2px var(--escena-fondo),
+    0 0 4px var(--escena-fondo),
+    0 0 10px var(--escena-fondo);
+  pointer-events: none;
+}
 
 /* ── Pantallas medianas y estrechas ───────────────────────────────── */
 @media (max-width: 64rem) {
@@ -303,39 +367,39 @@
     --hueco: var(--e-2);
   }
   .globo__cinta {
-    left: var(--hueco);
     right: var(--hueco);
   }
-  .globo__leyenda,
-  .globo__cifra {
+  .globo__lado {
     bottom: calc(var(--hueco) + 4.5rem);
   }
 }
 
 @media (max-width: 40rem) {
-  .globo__leyenda {
-    width: 9.5rem;
+  .globo__lado {
+    left: var(--hueco);
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: end;
+    width: auto;
+  }
+  .globo__leyenda,
+  .globo__cifra {
     padding: var(--e-2);
   }
-  .globo__leyenda-titulo {
+  .globo__leyenda .globo__rotulo {
     display: none;
   }
   .globo__columnas {
     gap: var(--e-3);
     margin-bottom: var(--e-2);
   }
-  .globo__cifra {
-    width: auto;
-    max-width: 10rem;
-    padding: var(--e-2);
+  .globo__cifra .globo__contexto {
+    font-size: 0.7rem;
   }
-  .globo__cifra-valor {
-    font-size: var(--t-md);
+  .globo__panel {
+    top: 5rem;
+    padding: var(--e-2) var(--e-3);
   }
-  .globo__cifra-aviso {
-    display: none;
-  }
-  .globo__grafica {
-    top: 3rem;
+  .globo__total strong {
+    font-size: 1.5rem;
   }
 }

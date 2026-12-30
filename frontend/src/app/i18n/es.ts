@@ -187,14 +187,11 @@ export const ES = {
 
   // Globo 3D
   'globo.aria':
-    'Globo 3D con los eventos del filtro. El tamaño y la altura marcan la magnitud; el color del cuerpo, la profundidad, como en el mapa plano. Los pulsos rojos marcan los 60 terremotos más recientes. Arrastra para girar, rueda para acercar, pulsa un punto para seleccionarlo o un país para filtrarlo. La tabla de eventos es la alternativa accesible.',
+    'Globo 3D con los eventos del filtro. El tamaño y la altura marcan la magnitud; el color del cuerpo, la profundidad, como en el mapa plano. Los pulsos rojos marcan los 60 terremotos más recientes. Arrastra para girar, rueda para acercar, pulsa un punto para seleccionarlo o un país para centrarlo y ver solo sus datos. La tabla de eventos es la alternativa accesible.',
   'globo.cargando': 'Cargando el globo…',
   'globo.sin_webgl':
     'Este navegador no puede dibujar el globo 3D (necesita WebGL). Usa la vista «Plano».',
   'globo.inactivo': 'Globo 3D no disponible en este entorno.',
-  'globo.m2': 'M 2',
-  'globo.m5': 'M 5',
-  'globo.m7': 'M 7',
   'cinta.aria': 'Recorte local de las últimas 24 horas; no consulta la API',
   'cinta.etiqueta': 'Hasta',
 
@@ -207,10 +204,14 @@ export const ES = {
   'estado.corto_replay': 'Reproducidos',
   'tema.papel': 'Papel',
   'tema.noche': 'Noche',
-  'escena.cifra_vs': '{hoy} frente a {media}',
-  'escena.cifra_rotulo': 'hoy / media 2025',
-  'escena.cifra_aviso': 'El último periodo puede estar incompleto.',
-  'escena.grafica': 'Gráfica de la escena',
+  'escena.mundo': 'Todo el mundo',
+  'escena.ver_mundo': 'Ver todo el mundo',
+  'escena.mayor': 'El mayor:',
+  'escena.pais_sin_datos':
+    '{pais}: ningún terremoto registrado con país asignado. Las cifras son de todo el mundo.',
+  'escena.pais_sin_conexion':
+    'Sin conexión no se puede filtrar por {pais}. Las cifras son de todo el mundo.',
+  'escena.grafica': 'Gráfica',
   'escena.serie_hora': 'Hora',
   'escena.serie_magnitud': 'Magnitud',
   'escena.serie_profundidad': 'Profundidad',
