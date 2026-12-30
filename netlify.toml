@@ -15,3 +15,12 @@
   for = "/config.json"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Solo se ejecutan los scripts que sirve el propio sitio, ninguno en línea. Es también lo que impide
+# que aparezca la insignia «Powered by Netlify», que se dibuja con un script en línea.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "script-src 'self'; object-src 'none'; base-uri 'self'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

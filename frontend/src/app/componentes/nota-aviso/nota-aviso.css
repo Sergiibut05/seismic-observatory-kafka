@@ -1,3 +1,8 @@
+.nota {
+  padding: var(--e-4);
+  color: var(--tinta-suave);
+  font-size: var(--t-sm);
+}
 .nota p {
   margin: 0;
   max-width: 70ch;

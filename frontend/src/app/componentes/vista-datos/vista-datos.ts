@@ -3,6 +3,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { FiltrosStore } from '../../nucleo/filtros.store';
 import { InstantaneaService } from '../../nucleo/instantanea.service';
 import { ModoDatos } from '../../puro/filtros';
+import { FraseFiltros } from '../frase-filtros/frase-filtros';
 
 /**
  * Origen de los datos (FR-013 y FR-020 de 007): selector «Datos» (en directo / REPRODUCCIÓN),
@@ -11,6 +12,7 @@ import { ModoDatos } from '../../puro/filtros';
  */
 @Component({
   selector: 'app-vista-datos',
+  imports: [FraseFiltros],
   templateUrl: './vista-datos.html',
   styleUrl: './vista-datos.css',
 })

@@ -23,6 +23,21 @@
   padding: var(--e-3) var(--e-4) 0;
 }
 
+/* 015: los filtros, en la misma fila que el origen de los datos; cada píldora abre el formulario. */
+.vista__filtros {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+}
+.vista__rotulo {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.vista__sinteticos {
+  margin-left: auto;
+}
+
 /* ── Selector «Datos»: dos opciones como un control segmentado ────── */
 .vista__modo {
   min-width: 0;

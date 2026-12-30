@@ -247,7 +247,8 @@ export const ES = {
   // Comparación histórica
   'comparacion.titulo': 'Comparación histórica',
   'comparacion.nota_replay': 'Solo existe en directo',
-  'comparacion.nota_directo': 'Solo usa magnitud y país/subregión; ignora las fechas; cuenta solo USGS, como la base de 2025',
+  'comparacion.nota_directo':
+    'Solo usa magnitud y país/subregión; ignora las fechas; cuenta solo USGS, como la base de 2025',
   'comparacion.solo_directo':
     'La comparación histórica solo existe en directo. En REPRODUCCIÓN no se calcula: las cifras de reproducción no se pueden comparar con la media diaria de 2025. Vuelve a «En directo» para verla.',
   'comparacion.ultimas_24h': 'Últimas 24 h',
@@ -313,7 +314,8 @@ export const ES = {
   'replicas.emision_retro':
     'Retrospectiva: calculada más tarde, solo con lo que se sabía en el momento del terremoto.',
   'replicas.porque': 'Por qué',
-  'replicas.porque_nota': 'Comparado con un terremoto medio. La barra indica cuánto pesa cada dato.',
+  'replicas.porque_nota':
+    'Comparado con un terremoto medio. La barra indica cuánto pesa cada dato.',
   'replicas.sube': 'la sube',
   'replicas.baja': 'la baja',
   'replicas.fac_magnitud': 'Su magnitud, {valor}:',
@@ -387,8 +389,6 @@ export const ES = {
   'recuentos.n_paises': 'países',
   'recuentos.n_subregiones': 'subregiones',
   'recuentos.mayor': 'Mayor',
-  'recuentos.pico': 'Hora con más eventos',
-  'recuentos.media_hora': 'Media por hora',
   'recuentos.media_ref': 'media {valor}',
   'recuentos.eje_eventos': 'Eventos (recuento)',
   'recuentos.resto_nota':
@@ -396,13 +396,33 @@ export const ES = {
   'recuentos.hora_titulo': 'Eventos por hora (UTC)',
   'recuentos.hora_acotada':
     'El rango pedido supera 31 días: se muestran los 31 días hasta {hasta}.',
-  'recuentos.hora_sin_fechas':
-    'Sin fechas en los filtros, este gráfico muestra las últimas 24 h; los demás bloques usan todo el periodo disponible.',
-  'recuentos.hora_sin_fechas_replay':
-    'Sin fechas en los filtros, este gráfico muestra las últimas 24 h hasta el último evento reproducido; los demás bloques usan todo el periodo disponible.',
   'recuentos.sin_ventanas': 'No hay ventanas horarias para el periodo consultado.',
   'recuentos.ventanas': '{n} ventanas de 1 h, {ceros} sin eventos.',
-  'recuentos.eje_hora': 'Hora UTC (inicio de cada ventana de 1 h, no hora local)',
+
+  // Indicadores y evolución (015)
+  'evolucion.titulo': 'Evolución',
+  'evolucion.dias_titulo': 'Eventos por día (UTC)',
+  'evolucion.hoy': 'hoy',
+  'evolucion.hoy_en_curso': '{fecha}, día en curso',
+  'evolucion.dias_nota':
+    'Media de los {n} días completos. Hoy, con punto hueco, aún no ha terminado. No usa las fechas de los filtros.',
+  'evolucion.hora_24h': 'Últimas 24 h.',
+  'evolucion.hora_replay': 'Últimas 24 h hasta el último evento reproducido.',
+  'evolucion.col_dia': 'Día',
+  'evolucion.alt': '{titulo}: {n} días; el máximo es {max}, el {dia}; {ref}.',
+  'kpi.aria': 'Lo más importante',
+  'kpi.act': 'Terremotos en 24 h',
+  'kpi.act_periodo': 'Terremotos en las fechas elegidas',
+  'kpi.act_encima': '{pct} % más que la media de {dias} días ({media})',
+  'kpi.act_debajo': '{pct} % menos que la media de {dias} días ({media})',
+  'kpi.act_igual': 'Igual que la media de {dias} días ({media})',
+  'kpi.act_sin_media': 'USGS y EMSC, sin duplicados',
+  'kpi.mayor': 'El mayor en 24 h',
+  'kpi.mayor_periodo': 'El mayor en las fechas elegidas',
+  'kpi.frente': 'USGS en 24 h, magnitud {mag}',
+  'kpi.media_2025': 'Media de 2025: {media} al día. El dato de hoy aún es provisional',
+  'kpi.sin_2025': 'Sin histórico de 2025 con el que comparar',
+  'kpi.replica_tras': 'Tras el terremoto de {lugar}',
 
   // Distribuciones
   'distribuciones.titulo': 'Distribuciones',

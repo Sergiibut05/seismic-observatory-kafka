@@ -1,23 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { I18nService } from '../../i18n/i18n.service';
-import { FiltrosStore } from '../../nucleo/filtros.store';
 import { PanelDatosService } from '../../nucleo/panel-datos.service';
-import {
-  DatoBarra,
-  etiquetaHoraUtc,
-  etiquetaVentanaUtc,
-  principalesConResto,
-} from '../../puro/barras';
+import { DatoBarra, principalesConResto } from '../../puro/barras';
 import { SIN_PAIS, nombreVisible } from '../../puro/filtros';
 import { AvisoBloque } from '../grafico-barras/aviso-bloque';
-import { formatearDecimal } from '../../puro/formato';
-import { GraficoBarras, Referencia } from '../grafico-barras/grafico-barras';
+import { GraficoBarras } from '../grafico-barras/grafico-barras';
 
 export type Agrupacion = 'pais' | 'subregion';
 
-const MAX_BARRAS = 15;
+/** Las que se comparan de un vistazo; la tabla las tiene todas. */
+const MAX_BARRAS = 10;
 
-/** Recuentos por país o subregión (selector) y por hora UTC. Todo sale del estado actual de la API. */
+/** Recuentos por país o subregión (selector). Todo sale del estado actual de la API. */
 @Component({
   selector: 'app-recuentos',
   imports: [GraficoBarras, AvisoBloque],
@@ -26,20 +20,11 @@ const MAX_BARRAS = 15;
 })
 export class Recuentos {
   private readonly datos = inject(PanelDatosService);
-  private readonly store = inject(FiltrosStore);
   protected readonly i18n = inject(I18nService);
 
   protected readonly agrupacion = signal<Agrupacion>('pais');
   protected readonly bloquePais = this.datos.porPais;
   protected readonly bloqueSubregion = this.datos.porSubregion;
-  protected readonly bloqueHora = this.datos.porHora;
-  protected readonly horaAcotada = this.datos.horaAcotada;
-  /** Sin fechas, `/recuentos/hora` usa su ventana de 24 h; el resto de bloques, todo el periodo. */
-  protected readonly horaSinFechas = computed(() => {
-    const f = this.store.aplicados();
-    return !f.desde && !f.hasta;
-  });
-  protected readonly enReproduccion = computed(() => this.store.vista().modo === 'replay');
 
   protected readonly bloqueGrupo = computed(() =>
     this.agrupacion() === 'pais' ? this.bloquePais() : this.bloqueSubregion(),
@@ -70,53 +55,10 @@ export class Recuentos {
   });
   protected readonly hayResto = computed(() => this.categorias().length > MAX_BARRAS);
 
-  protected readonly ventanas = computed<DatoBarra[]>(() => {
-    const d = this.bloqueHora().datos;
-    if (!d) return [];
-    const t = this.i18n.t();
-    return d.ventanas.map((v) => ({
-      clave: v.inicio,
-      etiqueta: etiquetaVentanaUtc(v.inicio, t),
-      etiquetaCorta: etiquetaHoraUtc(v.inicio, t),
-      valor: v.recuento,
-    }));
-  });
-  protected readonly ceros = computed(() => this.ventanas().filter((v) => v.valor === 0).length);
-
   /** Categorías con país o subregión asignados («Sin país asignado» no cuenta como uno más). */
   protected readonly asignadas = computed(
     () => (this.bloqueGrupo().datos?.categorias ?? []).filter((c) => c.nombre !== SIN_PAIS).length,
   );
-  /** Ventana con más eventos (la primera, si empatan); nulo si todas están a cero. */
-  protected readonly pico = computed(() => {
-    const d = this.bloqueHora().datos;
-    if (!d) return null;
-    const mayor = d.ventanas.reduce<(typeof d.ventanas)[number] | null>(
-      (a, v) => (v.recuento > (a?.recuento ?? 0) ? v : a),
-      null,
-    );
-    if (!mayor) return null;
-    return {
-      hora: etiquetaHoraUtc(mayor.inicio, this.i18n.t()),
-      valor: this.i18n.entero(mayor.recuento),
-    };
-  });
-  private readonly mediaHora = computed(() => {
-    const v = this.ventanas();
-    return v.length === 0 ? null : v.reduce((s, x) => s + (x.valor ?? 0), 0) / v.length;
-  });
-  protected readonly mediaHoraTexto = computed(() =>
-    formatearDecimal(this.mediaHora(), 1, this.i18n.t()),
-  );
-  protected readonly referenciaHora = computed<Referencia | null>(() => {
-    const m = this.mediaHora();
-    return m === null || m <= 0
-      ? null
-      : {
-          valor: m,
-          etiqueta: this.i18n.tr('recuentos.media_ref', { valor: this.mediaHoraTexto() }),
-        };
-  });
 
   protected readonly agrupaciones = [
     { valor: 'pais', clave: 'filtros.pais' },

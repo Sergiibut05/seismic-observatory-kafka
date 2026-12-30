@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { AvisoInstantanea } from './componentes/aviso-instantanea/aviso-instantanea';
 import { Comparacion } from './componentes/comparacion/comparacion';
+import { Evolucion } from './componentes/evolucion/evolucion';
+import { Indicadores } from './componentes/indicadores/indicadores';
 import { Distribuciones } from './componentes/distribuciones/distribuciones';
 import { Estado } from './componentes/estado/estado';
 import { Filtros } from './componentes/filtros/filtros';
@@ -41,6 +43,8 @@ const IDIOMAS: readonly { codigo: Idioma; rotulo: string; nombre: string }[] = [
     Tabla,
     Recuentos,
     Distribuciones,
+    Evolucion,
+    Indicadores,
     Comparacion,
     NotaAviso,
   ],

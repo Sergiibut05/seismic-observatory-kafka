@@ -8,7 +8,11 @@ import { TestBed } from '@angular/core/testing';
 import { cabecerasInterceptor } from './cabeceras.interceptor';
 import { ConfigService } from './config.service';
 import { FiltrosStore } from './filtros.store';
-import { PanelDatosService, bloqueConDatosAntiguos } from './panel-datos.service';
+import {
+  PanelDatosService,
+  VIGENCIA_TENDENCIA_MS,
+  bloqueConDatosAntiguos,
+} from './panel-datos.service';
 import { RefrescoService } from './refresco.service';
 import { RELOJ } from './reloj';
 
@@ -26,6 +30,8 @@ const RUTAS_RONDA = [
   '/replicas',
   '/replicas/resumen',
 ];
+/** La primera ronda (o la que cambia los filtros) pide además los 14 días (015). */
+const CON_TENDENCIA = [...RUTAS_RONDA, '/recuentos/hora'];
 /** Solo existen en directo: en REPRODUCCIÓN no se piden. */
 const SOLO_DIRECTO = ['/comparacion-historica', '/replicas', '/replicas/resumen'];
 
@@ -74,11 +80,11 @@ describe('PanelDatosService', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it('una ronda = 11 GET, uno por bloque, con la cabecera de ngrok', async () => {
+  it('la primera ronda = 12 GET, uno por bloque, con la cabecera de ngrok', async () => {
     const { http, datos } = await preparar();
     const ronda = datos.rondaCompleta();
     const pendientes = http.match(() => true);
-    expect(pendientes.map(ruta).sort()).toEqual([...RUTAS_RONDA].sort());
+    expect(pendientes.map(ruta).sort()).toEqual([...CON_TENDENCIA].sort());
     for (const r of pendientes) {
       expect(r.request.method).toBe('GET');
       expect(r.request.headers.get('ngrok-skip-browser-warning')).toBe('1');
@@ -91,7 +97,13 @@ describe('PanelDatosService', () => {
 
   it('todos los bloques empiezan en «cargando» sin datos', async () => {
     const { datos } = await preparar();
-    for (const b of [datos.status(), datos.mapa(), datos.tabla(), datos.porPais, datos.comparacion()]) {
+    for (const b of [
+      datos.status(),
+      datos.mapa(),
+      datos.tabla(),
+      datos.porPais,
+      datos.comparacion(),
+    ]) {
       expect(b).toBeTruthy();
     }
     expect(datos.mapa()).toEqual({ estado: 'cargando', datos: null, lecturaOk: null, error: null });
@@ -187,6 +199,41 @@ describe('PanelDatosService', () => {
     await ronda;
   });
 
+  it('la tendencia pide 14 días completos y hoy, con los filtros menos las fechas', async () => {
+    const { http, datos, store } = await preparar();
+    store.editar({ desde: '2026-10-31T00:00', hasta: '2026-11-01T00:00', magnitudMin: '4' });
+    store.aplicarYa();
+    const ronda = datos.rondaCompleta();
+    const pendientes = http.match(() => true);
+    const consultas = pendientes
+      .filter((r) => ruta(r) === '/recuentos/hora')
+      .map((r) => new URL(r.request.url).searchParams);
+    expect(consultas.length).toBe(2);
+    const dias = consultas.find((q) => q.get('desde') === '2026-10-19T00:00:00.000Z')!;
+    expect(dias.has('hasta')).toBe(false);
+    expect(dias.get('magnitud_min')).toBe('4');
+    pendientes.forEach((r) => r.flush({}));
+    await ronda;
+  });
+
+  it('la tendencia no se repite en cada ronda: a los 10 minutos o si cambian los filtros', async () => {
+    const { http, datos, store } = await preparar();
+    const pedidas = async () => {
+      const ronda = datos.rondaCompleta();
+      const n = responderTodas(http).filter((r) => ruta(r) === '/recuentos/hora').length;
+      await ronda;
+      return n;
+    };
+    expect(await pedidas()).toBe(2);
+    ahora += 60_000;
+    expect(await pedidas()).toBe(1);
+    ahora += VIGENCIA_TENDENCIA_MS;
+    expect(await pedidas()).toBe(2);
+    store.editar({ magnitudMin: '5' });
+    store.aplicarYa();
+    expect(await pedidas()).toBe(2);
+  });
+
   it('las opciones de país y subregión se piden sin filtros (2 GET)', async () => {
     const { http, datos, store } = await preparar();
     store.editar({ magnitudMin: '5' });
@@ -258,16 +305,16 @@ describe('PanelDatosService', () => {
     await p;
   });
 
-  it('`incluir_sinteticos=true` llega a las 7 peticiones de datos, no a la comparación ni a /status', async () => {
+  it('`incluir_sinteticos=true` llega a las 8 peticiones de datos, no a la comparación ni a /status', async () => {
     const { http, datos, store } = await preparar();
     store.fijarSinteticos(true);
     const ronda = datos.rondaCompleta();
     const pendientes = http.match(() => true);
-    expect(pendientes.length).toBe(11);
+    expect(pendientes.length).toBe(12);
     const con = pendientes.filter((r) => r.request.url.includes('incluir_sinteticos=true'));
-    expect(con.length).toBe(7);
+    expect(con.length).toBe(8);
     expect(con.map(ruta).sort()).toEqual(
-      RUTAS_RONDA.filter((r) => !SOLO_DIRECTO.includes(r) && r !== '/status').sort(),
+      CON_TENDENCIA.filter((r) => !SOLO_DIRECTO.includes(r) && r !== '/status').sort(),
     );
     const comparacion = pendientes.find((r) => ruta(r) === '/comparacion-historica')!;
     expect(comparacion.request.url).toBe(`${BASE}/comparacion-historica`);
@@ -385,10 +432,10 @@ describe('RefrescoService', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
 
-  it('arranque: 1 ronda (11 GET) + 2 de opciones; luego 1 ronda cada 60 s', async () => {
+  it('arranque: 1 ronda (12 GET) + 2 de opciones; luego 1 ronda de 11 cada 60 s', async () => {
     const { http } = await arrancar();
     const inicial = rutasPendientes(http);
-    expect(inicial.length).toBe(13);
+    expect(inicial.length).toBe(14);
     inicial.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
 
@@ -401,7 +448,7 @@ describe('RefrescoService', () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it('un cambio de filtros (tras 400 ms) = exactamente 1 ronda de 11 GET', async () => {
+  it('un cambio de filtros (tras 400 ms) = exactamente 1 ronda de 12 GET', async () => {
     const { http, store } = await arrancar();
     rutasPendientes(http).forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -414,11 +461,13 @@ describe('RefrescoService', () => {
     await vi.advanceTimersByTimeAsync(1);
     TestBed.tick();
     const ronda = rutasPendientes(http);
-    expect(ronda.length).toBe(11);
+    expect(ronda.length).toBe(12);
     // Ni `/status` ni las réplicas dependen de los filtros.
     const sinFiltros = ['/status', '/replicas', '/replicas/resumen'];
     for (const r of ronda) {
-      expect(r.request.url.includes('magnitud_min=4.5'), ruta(r)).toBe(!sinFiltros.includes(ruta(r)));
+      expect(r.request.url.includes('magnitud_min=4.5'), ruta(r)).toBe(
+        !sinFiltros.includes(ruta(r)),
+      );
     }
     ronda.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -477,7 +526,9 @@ describe('RefrescoService', () => {
     expect(por['/recuentos/pais']).toBe(2);
     expect(por['/recuentos/subregion']).toBe(2);
     expect(
-      pendientes.filter((r) => ruta(r) !== '/status').every((r) => r.request.url.includes('modo=replay')),
+      pendientes
+        .filter((r) => ruta(r) !== '/status')
+        .every((r) => r.request.url.includes('modo=replay')),
     ).toBe(true);
     pendientes.forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -520,7 +571,7 @@ describe('RefrescoService', () => {
     await vi.advanceTimersByTimeAsync(0);
   });
 
-  it('el interruptor de sintéticos dispara una ronda de 11 GET; la comparación no lo lleva', async () => {
+  it('el interruptor de sintéticos dispara una ronda de 12 GET; la comparación no lo lleva', async () => {
     const { http, store } = await arrancar();
     rutasPendientes(http).forEach((r) => r.flush({}));
     await vi.advanceTimersByTimeAsync(0);
@@ -529,7 +580,7 @@ describe('RefrescoService', () => {
     TestBed.tick();
     await vi.advanceTimersByTimeAsync(0);
     const pendientes = rutasPendientes(http);
-    expect(pendientes.length).toBe(13);
+    expect(pendientes.length).toBe(14);
     const comparacion = pendientes.filter((r) => ruta(r) === '/comparacion-historica');
     expect(comparacion.length).toBe(1);
     expect(comparacion[0].request.url).toBe(`${BASE}/comparacion-historica`);

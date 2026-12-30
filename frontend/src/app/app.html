@@ -2,91 +2,93 @@
 
 @if (config.valida()) {
   <div class="app" [class.app--globo]="ui.enGlobo()" [class.app--filtros]="ui.filtrosAbiertos()">
-  <header class="cabecera sobre-oscuro">
-    <div class="cabecera__interior">
-      <div class="cabecera__marca">
-        <h1>{{ i18n.tr('cabecera.titulo') }}</h1>
-        @if (guardadosEl(); as fecha) {
-          <p class="cabecera__replay">
-            {{ i18n.tr('cabecera.instantanea', { fecha: i18n.instante(fecha) }) }}
-          </p>
-        } @else if (vista().modo === 'replay') {
-          <p class="cabecera__replay">{{ i18n.tr('cabecera.replay') }}</p>
-        } @else {
-          <p>{{ i18n.tr('cabecera.directo') }}</p>
-        }
-      </div>
-      <app-estado />
-      <div class="cabecera__acciones">
-        <div class="idioma" role="group" [attr.aria-label]="i18n.tr('selector.idioma')">
-          @for (o of idiomas; track o.codigo) {
-            <button
-              type="button"
-              class="idioma__boton"
-              [attr.lang]="o.codigo"
-              [attr.aria-label]="o.nombre"
-              [attr.title]="o.nombre"
-              [attr.aria-pressed]="i18n.idioma() === o.codigo"
-              (click)="i18n.fijar(o.codigo)"
-            >
-              {{ o.rotulo }}
-            </button>
+    <header class="cabecera sobre-oscuro">
+      <div class="cabecera__interior">
+        <div class="cabecera__marca">
+          <h1>{{ i18n.tr('cabecera.titulo') }}</h1>
+          @if (guardadosEl(); as fecha) {
+            <p class="cabecera__replay">
+              {{ i18n.tr('cabecera.instantanea', { fecha: i18n.instante(fecha) }) }}
+            </p>
+          } @else if (vista().modo === 'replay') {
+            <p class="cabecera__replay">{{ i18n.tr('cabecera.replay') }}</p>
+          } @else {
+            <p>{{ i18n.tr('cabecera.directo') }}</p>
           }
         </div>
-        <!-- 011: papel / noche; la tinta nace en este botón -->
+        <app-estado />
+        <div class="cabecera__acciones">
+          <div class="idioma" role="group" [attr.aria-label]="i18n.tr('selector.idioma')">
+            @for (o of idiomas; track o.codigo) {
+              <button
+                type="button"
+                class="idioma__boton"
+                [attr.lang]="o.codigo"
+                [attr.aria-label]="o.nombre"
+                [attr.title]="o.nombre"
+                [attr.aria-pressed]="i18n.idioma() === o.codigo"
+                (click)="i18n.fijar(o.codigo)"
+              >
+                {{ o.rotulo }}
+              </button>
+            }
+          </div>
+          <!-- 011: papel / noche; la tinta nace en este botón -->
+          <button
+            type="button"
+            class="tema-boton"
+            [attr.aria-label]="i18n.tr('tema.boton')"
+            [attr.title]="i18n.tr(tema.tema() === 'noche' ? 'tema.papel' : 'tema.noche')"
+            [attr.aria-pressed]="tema.tema() === 'noche'"
+            (click)="alternarTema($event)"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+              <path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <app-aviso-instantanea />
+    <app-vista-datos />
+
+    <!-- 015: de lo general al detalle, también al tabular: cifras → mapa y evolución → gráficos → réplicas → tabla. -->
+    <main
+      id="contenido"
+      class="rejilla"
+      [class.rejilla--globo]="ui.enGlobo()"
+      [class.rejilla--filtros]="ui.filtrosAbiertos()"
+      [class.rejilla--mapa]="ui.superficie() === 'mapa'"
+      [class.rejilla--tabla]="ui.superficie() === 'tabla'"
+      [class.rejilla--analisis]="ui.superficie() === 'analisis'"
+      tabindex="-1"
+    >
+      @if (ui.filtrosAbiertos()) {
         <button
           type="button"
-          class="tema-boton"
-          [attr.aria-label]="i18n.tr('tema.boton')"
-          [attr.title]="i18n.tr(tema.tema() === 'noche' ? 'tema.papel' : 'tema.noche')"
-          [attr.aria-pressed]="tema.tema() === 'noche'"
-          (click)="alternarTema($event)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-            <path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" />
-          </svg>
-        </button>
-      </div>
-    </div>
-  </header>
+          class="filtros-fondo"
+          [attr.aria-label]="i18n.tr('filtros.cerrar')"
+          (click)="ui.cerrarFiltros()"
+        ></button>
+      }
+      <app-frase-filtros class="area-frase" />
+      <app-superficies class="area-superficies" />
+      <app-filtros class="area-filtros" />
+      <app-indicadores class="area-indicadores" />
+      <app-mapa class="area-mapa" />
+      <app-evolucion class="area-evolucion" />
+      <app-recuentos class="area-recuentos" />
+      <app-comparacion class="area-comparacion" />
+      <app-distribuciones class="area-distribuciones" />
+      <app-replicas class="area-replicas" />
+      <app-tabla class="area-tabla" />
+    </main>
 
-  <app-aviso-instantanea />
-  <app-vista-datos />
-
-  <!-- El orden del DOM es el orden de tabulación: filtros → mapa → réplicas → tabla → gráficos. -->
-  <main
-    id="contenido"
-    class="rejilla"
-    [class.rejilla--globo]="ui.enGlobo()"
-    [class.rejilla--filtros]="ui.filtrosAbiertos()"
-    [class.rejilla--mapa]="ui.superficie() === 'mapa'"
-    [class.rejilla--tabla]="ui.superficie() === 'tabla'"
-    [class.rejilla--analisis]="ui.superficie() === 'analisis'"
-    tabindex="-1"
-  >
-    @if (ui.filtrosAbiertos()) {
-      <button
-        type="button"
-        class="filtros-fondo"
-        [attr.aria-label]="i18n.tr('filtros.cerrar')"
-        (click)="ui.cerrarFiltros()"
-      ></button>
-    }
-    <app-frase-filtros class="area-frase" />
-    <app-superficies class="area-superficies" />
-    <app-filtros class="area-filtros" />
-    <app-mapa class="area-mapa" />
-    <app-replicas class="area-replicas" />
-    <app-tabla class="area-tabla" />
-    <app-comparacion class="area-comparacion" />
-    <app-recuentos class="area-recuentos" />
-    <app-distribuciones class="area-distribuciones" />
-  </main>
-
-  <footer class="pie">
-    <app-nota-aviso />
-  </footer>
+    <footer class="pie">
+      <app-nota-aviso />
+    </footer>
   </div>
 } @else {
   <main id="contenido" class="error-configuracion" tabindex="-1">
@@ -95,9 +97,10 @@
       <p class="aviso aviso--alerta" role="alert">{{ i18n.tr(clave) }}</p>
     }
     <p>
-      {{ i18n.tr('config.ayuda_a') }} <code>public/config.json</code> {{ i18n.tr('config.ayuda_b') }}
-      <code>apiBaseUrl</code>{{ i18n.tr('config.ayuda_c') }} <code>config.ejemplo.json</code>
-      {{ i18n.tr('config.ayuda_d') }} <code>http://127.0.0.1:8000</code> {{ i18n.tr('config.ayuda_e') }}
+      {{ i18n.tr('config.ayuda_a') }} <code>public/config.json</code>
+      {{ i18n.tr('config.ayuda_b') }} <code>apiBaseUrl</code>{{ i18n.tr('config.ayuda_c') }}
+      <code>config.ejemplo.json</code> {{ i18n.tr('config.ayuda_d') }}
+      <code>http://127.0.0.1:8000</code> {{ i18n.tr('config.ayuda_e') }}
     </p>
   </main>
 }

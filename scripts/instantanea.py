@@ -40,7 +40,13 @@ OBLIGATORIAS = {
     "/distribuciones/profundidad": "distribuciones-profundidad.json",
     "/comparacion-historica": "comparacion-historica.json",
 }
-OPCIONALES = {"/replicas": "replicas.json", "/replicas/resumen": "replicas-resumen.json"}
+# Tras «#», el nombre de una segunda consulta a la misma ruta.
+OPCIONALES = {
+    "/recuentos/hora#dias": "recuentos-dias.json",
+    "/replicas": "replicas.json",
+    "/replicas/resumen": "replicas-resumen.json",
+}
+DIAS_TENDENCIA = 14  # los mismos que puro/indicadores.ts
 
 
 class RutaAusente(Exception):
@@ -53,7 +59,9 @@ def iso(instante: datetime) -> str:
 
 def consultas(ahora: datetime) -> dict[str, dict]:
     """Parámetros por defecto del panel: el mapa, últimas 24 h; la tabla, la primera página de 50."""
+    hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
     return {
+        "/recuentos/hora#dias": {"desde": iso(hoy - timedelta(days=DIAS_TENDENCIA))},
         "/eventos/mapa": {"desde": iso(ahora - timedelta(hours=24))},
         "/eventos": {"limite": 50, "desplazamiento": 0},
         "/replicas": {"limite": 40},
@@ -82,7 +90,7 @@ def descargar(api: str, ahora: datetime) -> tuple[dict[str, dict], list[str]]:
     respuestas, ausentes = {}, []
     for ruta in {**OBLIGATORIAS, **OPCIONALES}:
         try:
-            respuestas[ruta] = pedir(api, ruta, parametros.get(ruta, {}))
+            respuestas[ruta] = pedir(api, ruta.split("#")[0], parametros.get(ruta, {}))
         except RutaAusente:
             if ruta in OBLIGATORIAS:
                 raise

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generada_en": "2026-12-30T17:02:42.991Z",
+  "generada_en": "2026-12-30T17:41:32.679Z",
   "archivos": {
     "/status": "status.json",
     "/eventos/mapa": "eventos-mapa.json",
@@ -11,6 +11,7 @@
     "/distribuciones/magnitud": "distribuciones-magnitud.json",
     "/distribuciones/profundidad": "distribuciones-profundidad.json",
     "/comparacion-historica": "comparacion-historica.json",
+    "/recuentos/hora#dias": "recuentos-dias.json",
     "/replicas": "replicas.json",
     "/replicas/resumen": "replicas-resumen.json"
   },

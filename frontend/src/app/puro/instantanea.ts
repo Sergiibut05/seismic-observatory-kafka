@@ -2,7 +2,10 @@
 // está apagado. La genera `scripts/instantanea.py`. Sin Angular.
 import { FiltrosAplicados, VistaDatos } from './filtros';
 
-/** Rutas que el panel pide con los filtros por defecto; son las claves de `manifest.archivos`. */
+/**
+ * Rutas que el panel pide con los filtros por defecto; son las claves de `manifest.archivos`.
+ * Lo que va tras `#` distingue dos consultas a la misma ruta.
+ */
 export const RUTAS_INSTANTANEA = [
   '/status',
   '/eventos/mapa',
@@ -13,6 +16,7 @@ export const RUTAS_INSTANTANEA = [
   '/distribuciones/magnitud',
   '/distribuciones/profundidad',
   '/comparacion-historica',
+  '/recuentos/hora#dias',
   '/replicas',
   '/replicas/resumen',
 ] as const;
@@ -56,18 +60,21 @@ export function coberturaInstantanea(
   f: FiltrosAplicados,
   vista: VistaDatos,
   desplazamiento: number,
-): { filtrados: boolean; tabla: boolean; comparacion: boolean } {
+): { filtrados: boolean; tabla: boolean; comparacion: boolean; tendencia: boolean } {
   const directo = vista.modo === 'live';
   const filtrados = directo && !vista.sinteticos && Object.keys(f).length === 0;
+  // La comparación ignora las fechas y los sintéticos, también sin conexión.
+  const comparacion =
+    directo &&
+    f.magnitudMin === undefined &&
+    f.magnitudMax === undefined &&
+    f.pais === undefined &&
+    f.subregion === undefined;
   return {
     filtrados,
     tabla: filtrados && desplazamiento === 0,
-    // La comparación ignora las fechas y los sintéticos, también sin conexión.
-    comparacion:
-      directo &&
-      f.magnitudMin === undefined &&
-      f.magnitudMax === undefined &&
-      f.pais === undefined &&
-      f.subregion === undefined,
+    comparacion,
+    // La tendencia ignora las fechas, pero sí cuenta los sintéticos.
+    tendencia: comparacion && !vista.sinteticos,
   };
 }

@@ -17,7 +17,11 @@ async function montar(apiBaseUrl: string) {
   await TestBed.inject(ConfigService).cargar();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
-  return { fixture, http: TestBed.inject(HttpTestingController), el: fixture.nativeElement as HTMLElement };
+  return {
+    fixture,
+    http: TestBed.inject(HttpTestingController),
+    el: fixture.nativeElement as HTMLElement,
+  };
 }
 
 describe('App (esqueleto)', () => {
@@ -31,7 +35,9 @@ describe('App (esqueleto)', () => {
       'app-filtros',
       'app-frase-filtros',
       'app-superficies',
+      'app-indicadores',
       'app-mapa',
+      'app-evolucion',
       'app-aviso-instantanea',
       'app-replicas',
       'app-tabla',
@@ -47,14 +53,17 @@ describe('App (esqueleto)', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Observatorio');
   });
 
-  it('con la configuración válida arranca la ronda de peticiones (11 + 2 de opciones)', async () => {
+  it('con la configuración válida arranca la ronda de peticiones (12 + 2 de opciones)', async () => {
     const { http } = await montar('http://127.0.0.1:8000');
-    expect(http.match(() => true).length).toBe(13);
+    expect(http.match(() => true).length).toBe(14);
   });
 
   describe('REPRODUCCIÓN y casos sintéticos (007)', () => {
     /** Cierra la ronda en curso (la cola no lanza otra hasta que acabe) sin inventar datos. */
-    async function fallarTodas(http: HttpTestingController, fixture: { whenStable(): Promise<unknown> }) {
+    async function fallarTodas(
+      http: HttpTestingController,
+      fixture: { whenStable(): Promise<unknown> },
+    ) {
       for (const r of http.match(() => true)) {
         r.flush({ error: 'servicio_no_disponible' }, { status: 503, statusText: 'Error' });
       }
@@ -86,11 +95,15 @@ describe('App (esqueleto)', () => {
       await fixture.whenStable();
       expect(el.querySelector('.franja--replay')?.getAttribute('role')).toBe('status');
       expect(el.querySelector('header')?.textContent).toContain('REPRODUCCIÓN');
-      expect(el.querySelector('header')?.textContent).not.toContain('Eventos reales de USGS y EMSC');
+      expect(el.querySelector('header')?.textContent).not.toContain(
+        'Eventos reales de USGS y EMSC',
+      );
 
       const pendientes = http.match(() => true);
       expect(pendientes.some((r) => r.request.url.includes('/comparacion-historica'))).toBe(false);
-      expect(pendientes.filter((r) => r.request.url.includes('modo=replay')).length).toBeGreaterThan(6);
+      expect(
+        pendientes.filter((r) => r.request.url.includes('modo=replay')).length,
+      ).toBeGreaterThan(6);
     });
 
     it('al volver a «En directo» desaparece la franja y vuelve la comparación', async () => {
@@ -114,9 +127,13 @@ describe('App (esqueleto)', () => {
       await fallarTodas(http, fixture);
       interruptor(el).click();
       await fixture.whenStable();
-      expect(el.querySelector('.franja--sinteticos')?.textContent).toContain('no son terremotos reales');
+      expect(el.querySelector('.franja--sinteticos')?.textContent).toContain(
+        'no son terremotos reales',
+      );
       const pendientes = http.match(() => true);
-      expect(pendientes.filter((r) => r.request.url.includes('incluir_sinteticos=true')).length).toBeGreaterThan(6);
+      expect(
+        pendientes.filter((r) => r.request.url.includes('incluir_sinteticos=true')).length,
+      ).toBeGreaterThan(6);
       const comparacion = pendientes.find((r) => r.request.url.includes('/comparacion-historica'))!;
       expect(comparacion.request.url).not.toContain('sinteticos');
     });

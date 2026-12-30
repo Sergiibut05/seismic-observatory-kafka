@@ -1,0 +1,53 @@
+<section class="bloque" aria-labelledby="titulo-evolucion">
+  <div class="bloque__cab">
+    <h2 id="titulo-evolucion" class="bloque__titulo">{{ i18n.tr('evolucion.titulo') }}</h2>
+  </div>
+
+  <div class="bloque__cuerpo partes">
+    @if (conDias()) {
+      <section class="parte" aria-labelledby="titulo-evolucion-dias">
+        <h3 id="titulo-evolucion-dias">{{ i18n.tr('evolucion.dias_titulo') }}</h3>
+        <app-aviso-bloque [bloque]="bloqueDias()" />
+        @if (puntos().length > 0) {
+          <app-grafico-linea
+            [titulo]="i18n.tr('evolucion.dias_titulo')"
+            [puntos]="puntos()"
+            [referencia]="referenciaDias()"
+            [unidad]="i18n.tr('grafico.eventos')"
+          />
+          <p class="parte__nota">{{ i18n.tr('evolucion.dias_nota', { n: dias }) }}</p>
+        }
+      </section>
+    }
+
+    <section class="parte" aria-labelledby="titulo-recuentos-hora">
+      <h3 id="titulo-recuentos-hora">{{ i18n.tr('recuentos.hora_titulo') }}</h3>
+      <app-aviso-bloque [bloque]="bloqueHora()" />
+      @if (horaAcotada(); as a) {
+        <p class="aviso aviso--atencion">
+          {{ i18n.tr('recuentos.hora_acotada', { hasta: i18n.instante(a.hasta) }) }}
+        </p>
+      }
+      @if (bloqueHora().datos) {
+        @if (ventanas().length === 0) {
+          <p class="bloque__vacio">{{ i18n.tr('recuentos.sin_ventanas') }}</p>
+        } @else {
+          <app-grafico-barras
+            [titulo]="i18n.tr('recuentos.hora_titulo')"
+            [datos]="ventanas()"
+            orientacion="vertical"
+            [alto]="96"
+            [referencia]="referenciaHora()"
+            [unidad]="i18n.tr('grafico.eventos')"
+          />
+          <p class="parte__nota">
+            @if (horaSinFechas()) {
+              {{ i18n.tr(enReproduccion() ? 'evolucion.hora_replay' : 'evolucion.hora_24h') }}
+            }
+            {{ i18n.tr('recuentos.ventanas', { n: ventanas().length, ceros: ceros() }) }}
+          </p>
+        }
+      }
+    </section>
+  </div>
+</section>

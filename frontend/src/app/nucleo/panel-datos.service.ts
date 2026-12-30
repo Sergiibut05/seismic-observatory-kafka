@@ -14,7 +14,14 @@ import {
 } from '../modelos/api';
 import { calcularEstado } from '../puro/desactualizado';
 import { ErrorPanel, apiNoResponde, clasificarError, errorNoGuardado } from '../puro/errores';
-import { FiltrosAplicados, acotarVentanaHora, aQuery, filtrosMapa } from '../puro/filtros';
+import {
+  FiltrosAplicados,
+  VistaDatos,
+  acotarVentanaHora,
+  aQuery,
+  filtrosMapa,
+} from '../puro/filtros';
+import { inicioTendencia } from '../puro/indicadores';
 import { RutaInstantanea, coberturaInstantanea } from '../puro/instantanea';
 import { ApiService } from './api.service';
 import { FiltrosStore } from './filtros.store';
@@ -25,6 +32,8 @@ import { RELOJ } from './reloj';
 export const LIMITE_REPLICAS = 40;
 /** Sin ningún dato todavía, lo máximo que se espera a la API antes de darla por apagada. */
 export const ESPERA_INICIAL_MS = 15_000;
+/** 015: los días ya cerrados apenas cambian; con releerlos cada 10 minutos basta. */
+export const VIGENCIA_TENDENCIA_MS = 10 * 60_000;
 
 export type EstadoBloque = 'cargando' | 'ok' | 'error';
 
@@ -64,7 +73,7 @@ export class PanelDatosService {
   /** Si en la ronda en curso ha contestado la propia API, aunque sea con un error suyo. */
   private haContestado = false;
 
-  // Los 11 bloques de la ronda de refresco.
+  // Los bloques de la ronda de refresco.
   readonly status = signal<Bloque<EstadoApi>>(bloqueInicial());
   readonly mapa = signal<Bloque<RespuestaMapa>>(bloqueInicial());
   readonly tabla = signal<Bloque<RespuestaEventos>>(bloqueInicial());
@@ -74,6 +83,9 @@ export class PanelDatosService {
   readonly distMagnitud = signal<Bloque<Distribucion>>(bloqueInicial());
   readonly distProfundidad = signal<Bloque<Distribucion>>(bloqueInicial());
   readonly comparacion = signal<Bloque<ComparacionHistorica>>(bloqueInicial());
+  /** 015: recuento por horas de los últimos 14 días y hoy. No usa las fechas de los filtros. */
+  readonly tendencia = signal<Bloque<RecuentosHora>>(bloqueInicial());
+  private consultaTendencia: string | null = null;
   /** 014: no dependen de los filtros. */
   readonly replicas = signal<Bloque<RespuestaReplicas>>(bloqueInicial());
   readonly replicasResumen = signal<Bloque<ResumenReplicas>>(bloqueInicial());
@@ -119,8 +131,9 @@ export class PanelDatosService {
   }
 
   /**
-   * `/status` + 10 bloques de datos (11 GET). En REPRODUCCIÓN no se piden `/comparacion-historica`
-   * ni las réplicas (solo existen en directo): 8 GET. Resuelve cuando todos terminan.
+   * `/status` + 10 bloques de datos (11 GET) y, si toca, la tendencia. En REPRODUCCIÓN no se piden
+   * `/comparacion-historica`, las réplicas ni la tendencia (solo existen en directo): 8 GET.
+   * Resuelve cuando todos terminan.
    */
   private rondaDirecto(): Promise<void> {
     const f = this.store.aplicados();
@@ -153,6 +166,7 @@ export class PanelDatosService {
           this.api.replicas(`limite=${LIMITE_REPLICAS}`),
         ),
         this.cargar('replicasResumen', this.replicasResumen, () => this.api.replicasResumen()),
+        this.cargarTendencia(f, vista),
       );
     }
     return Promise.all(tareas).then(() => undefined);
@@ -187,6 +201,22 @@ export class PanelDatosService {
     ]).then(() => undefined);
   }
 
+  /** Solo se vuelve a pedir si cambian los filtros, falló o ya no es reciente. */
+  private cargarTendencia(f: FiltrosAplicados, vista: VistaDatos): Promise<void> {
+    const ahora = this.reloj();
+    const sinFechas = { ...f, desde: inicioTendencia(ahora) };
+    delete sinFechas.hasta;
+    const query = aQuery(sinFechas, 'hora', {}, ahora, vista);
+    const { estado, lecturaOk } = this.tendencia();
+    const reciente =
+      estado === 'ok' && lecturaOk !== null && ahora - lecturaOk < VIGENCIA_TENDENCIA_MS;
+    if (reciente && query === this.consultaTendencia) return Promise.resolve();
+    // Con otros filtros, los días de antes no valen ni mientras llegan los nuevos.
+    if (query !== this.consultaTendencia) this.tendencia.set(bloqueInicial());
+    this.consultaTendencia = query;
+    return this.cargar('tendencia', this.tendencia, () => this.api.recuentosHora(query));
+  }
+
   private cargarHora(f: FiltrosAplicados): Promise<void> {
     const ahora = this.reloj();
     const acotada = acotarVentanaHora(f, ahora);
@@ -212,6 +242,7 @@ export class PanelDatosService {
       this.distMagnitud,
       this.distProfundidad,
       this.comparacion,
+      this.tendencia,
       this.replicas,
       this.replicasResumen,
       this.opcionesPais,
@@ -251,6 +282,7 @@ export class PanelDatosService {
     poner(this.distMagnitud, '/distribuciones/magnitud', cubre.filtrados);
     poner(this.distProfundidad, '/distribuciones/profundidad', cubre.filtrados);
     poner(this.comparacion, '/comparacion-historica', cubre.comparacion);
+    poner(this.tendencia, '/recuentos/hora#dias', cubre.tendencia);
     poner(this.replicas, '/replicas');
     poner(this.replicasResumen, '/replicas/resumen');
     poner(this.opcionesPais, '/recuentos/pais');

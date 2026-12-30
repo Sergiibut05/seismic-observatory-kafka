@@ -198,7 +198,7 @@ describe('instantánea sin conexión', () => {
     expect(el.querySelector('label[for="vista-modo-live"]')?.textContent?.trim()).toBe(
       'Datos guardados',
     );
-    const frase = el.querySelector('.frase')!;
+    const frase = el.querySelector('.frase:not(.frase--sin-modo)')!;
     expect(frase.textContent).toContain('Datos guardados');
     expect(frase.classList).toContain('frase--replay'); // la pluma, quieta
     const visible = el.querySelector('.app')!.textContent!;

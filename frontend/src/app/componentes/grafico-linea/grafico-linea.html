@@ -1,0 +1,113 @@
+@let d = g();
+<figure class="linea">
+  <div class="linea__lienzo" #lienzo (mouseleave)="activo.set(null)">
+    <svg
+      role="img"
+      [attr.aria-label]="textoAlt()"
+      [attr.viewBox]="'0 0 ' + d.W + ' ' + d.H"
+      [attr.height]="d.H"
+      preserveAspectRatio="xMinYMin meet"
+    >
+      @for (m of d.marcas; track m.y; let primera = $first) {
+        <line
+          [class]="primera ? 'linea__eje' : 'linea__guia'"
+          [attr.x1]="d.mI"
+          [attr.x2]="d.mI + d.ancho"
+          [attr.y1]="m.y"
+          [attr.y2]="m.y"
+        />
+        <text class="linea__marca" text-anchor="end" [attr.x]="d.mI - 8" [attr.y]="m.y + 4">
+          {{ m.texto }}
+        </text>
+      }
+
+      @if (d.referencia; as r) {
+        <line
+          class="linea__ref"
+          [attr.x1]="d.mI"
+          [attr.x2]="d.mI + d.ancho"
+          [attr.y1]="r.y"
+          [attr.y2]="r.y"
+        />
+        <text class="linea__ref-texto" [attr.x]="d.mI + d.ancho + 8" [attr.y]="r.y + 4">
+          {{ r.etiqueta }}
+        </text>
+      }
+
+      <path class="linea__trazo" [attr.d]="d.linea" />
+      @if (d.enCurso) {
+        <path class="linea__trazo linea__trazo--curso" [attr.d]="d.enCurso" />
+      }
+
+      @for (e of d.elementos; track e.clave; let i = $index) {
+        <g
+          class="linea__punto"
+          [class.linea__punto--activo]="activo() === i"
+          [class.linea__punto--curso]="e.enCurso"
+          (mouseenter)="activo.set(i)"
+        >
+          <path
+            class="linea__diana"
+            [attr.d]="'M' + e.hx + ' 0h' + d.ranura + 'v' + d.H + 'h-' + d.ranura + 'Z'"
+          />
+          <circle [attr.cx]="e.x" [attr.cy]="e.y" r="4" />
+          @if (e.esMax && activo() === null) {
+            <text class="linea__valor" text-anchor="middle" [attr.x]="e.x" [attr.y]="e.y - 10">
+              {{ i18n.entero(e.valor) }}
+            </text>
+          }
+          @if (e.eje !== null) {
+            <text class="linea__marca" text-anchor="middle" [attr.x]="e.x" [attr.y]="d.base + 18">
+              {{ e.eje }}
+            </text>
+          }
+        </g>
+      }
+    </svg>
+
+    @if (tip(); as t) {
+      <div
+        class="linea__tip"
+        [attr.data-lado]="t.lado"
+        [style.left.px]="t.x"
+        [style.top.px]="t.y"
+        aria-hidden="true"
+      >
+        <span>{{ t.etiqueta }}</span>
+        <strong>{{ t.texto }}</strong> {{ unidad() }}
+      </div>
+    }
+  </div>
+
+  <details class="linea__tabla">
+    <summary>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2 3.5h12v9H2zM2 6.5h12M2 9.5h12M6 3.5v9" />
+      </svg>
+      {{ i18n.tr('grafico.ver_tabla', { titulo: titulo() }) }}
+    </summary>
+    <div class="tabla-scroll">
+      <table class="tabla-datos">
+        <caption>
+          {{
+            titulo()
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ i18n.tr('evolucion.col_dia') }}</th>
+            <th scope="col" class="num">{{ unidad() }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of puntos(); track p.clave) {
+            <tr>
+              <th scope="row">{{ p.etiqueta }}</th>
+              <td class="num">{{ i18n.entero(p.valor) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+</figure>

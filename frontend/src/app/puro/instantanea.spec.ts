@@ -35,6 +35,7 @@ describe('coberturaInstantanea', () => {
       filtrados: true,
       tabla: true,
       comparacion: true,
+      tendencia: true,
     });
   });
 
@@ -43,6 +44,7 @@ describe('coberturaInstantanea', () => {
       filtrados: false,
       tabla: false,
       comparacion: true,
+      tendencia: true,
     });
     expect(coberturaInstantanea({ magnitudMin: 0 }, VISTA_VIVO, 0).comparacion).toBe(false);
   });
@@ -52,11 +54,15 @@ describe('coberturaInstantanea', () => {
       filtrados: true,
       tabla: false,
     });
-    expect(coberturaInstantanea({}, { modo: 'live', sinteticos: true }, 0).filtrados).toBe(false);
+    expect(coberturaInstantanea({}, { modo: 'live', sinteticos: true }, 0)).toMatchObject({
+      filtrados: false,
+      tendencia: false,
+    });
     expect(coberturaInstantanea({}, { modo: 'replay', sinteticos: false }, 0)).toEqual({
       filtrados: false,
       tabla: false,
       comparacion: false,
+      tendencia: false,
     });
   });
 });
@@ -72,8 +78,8 @@ describe('instantánea publicada con el panel', () => {
       total += readFileSync(carpeta + archivo).length;
     }
     expect(total).toBeLessThan(1_500_000);
-    // Las réplicas pueden faltar (API anterior a 014); el resto, no.
-    const opcionales = ['/replicas', '/replicas/resumen'];
+    // Pueden faltar las que llegaron después (014 y 015); el resto, no.
+    const opcionales = ['/recuentos/hora#dias', '/replicas', '/replicas/resumen'];
     for (const ruta of RUTAS_INSTANTANEA) {
       if (!opcionales.includes(ruta)) expect(m!.archivos[ruta], ruta).toBeDefined();
     }

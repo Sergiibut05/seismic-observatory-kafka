@@ -1,0 +1,70 @@
+@if (visible()) {
+  <section [attr.aria-label]="i18n.tr('kpi.aria')">
+    <dl class="kpis">
+      <div class="kpi">
+        <dt>{{ i18n.tr(ultimas24h() ? 'kpi.act' : 'kpi.act_periodo') }}</dt>
+        @if (actividad(); as a) {
+          <dd class="kpi__valor">{{ a.valor }}</dd>
+          <dd class="kpi__contexto">
+            @if (a.sentido === 'encima' || a.sentido === 'debajo') {
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path [attr.d]="a.sentido === 'encima' ? 'M6 2.5 10.5 9h-9z' : 'M6 9.5 1.5 3h9z'" />
+              </svg>
+            }
+            {{ a.contexto }}
+          </dd>
+        } @else {
+          <dd class="kpi__valor kpi__valor--vacio">–</dd>
+        }
+      </div>
+
+      <div class="kpi">
+        <dt>{{ i18n.tr(ultimas24h() ? 'kpi.mayor' : 'kpi.mayor_periodo') }}</dt>
+        @if (mayor(); as m) {
+          <dd class="kpi__valor"><small>M</small> {{ m.valor }}</dd>
+          <dd class="kpi__contexto">
+            <button
+              type="button"
+              [attr.aria-label]="i18n.tr('replicas.ver_aria', { lugar: m.lugar })"
+              (click)="verEnMapa(m.id)"
+            >
+              {{ m.lugar }}</button
+            >, {{ m.hora }}
+          </dd>
+        } @else {
+          <dd class="kpi__valor kpi__valor--vacio">–</dd>
+        }
+      </div>
+
+      <div class="kpi">
+        @if (frente2025(); as f) {
+          <dt>{{ i18n.tr('kpi.frente', { mag: f.magnitud }) }}</dt>
+          <dd class="kpi__valor">
+            {{ f.valor }}
+            @if (f.barra; as b) {
+              <!-- El valor frente a su referencia: la raya es la media de 2025. -->
+              <span class="objetivo" aria-hidden="true">
+                <span class="objetivo__barra" [style.inline-size.%]="b.valor"></span>
+                <span class="objetivo__raya" [style.inset-inline-start.%]="b.referencia"></span>
+              </span>
+            }
+          </dd>
+          <dd class="kpi__contexto">{{ f.contexto }}</dd>
+        } @else {
+          <dt>{{ i18n.tr('comparacion.titulo') }}</dt>
+          <dd class="kpi__valor kpi__valor--vacio">–</dd>
+        }
+      </div>
+
+      <div class="kpi">
+        <dt>{{ i18n.tr('replicas.titulo') }}</dt>
+        @if (replica(); as r) {
+          <dd class="kpi__valor">{{ r.valor }}</dd>
+          <dd class="kpi__contexto">{{ r.tras }}. {{ r.estado }}</dd>
+        } @else {
+          <dd class="kpi__valor kpi__valor--vacio">–</dd>
+        }
+      </div>
+    </dl>
+  </section>
+}

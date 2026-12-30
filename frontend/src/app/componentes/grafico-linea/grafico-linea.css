@@ -1,0 +1,134 @@
+/* Una serie, un color (el de las barras), rejilla tenue y valor solo en el máximo (015). */
+.linea {
+  display: grid;
+  gap: var(--e-2);
+  min-width: 0;
+  margin: 0;
+}
+.linea__lienzo {
+  position: relative;
+  min-width: 0;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  font-family: var(--fuente);
+}
+.linea__guia,
+.linea__eje {
+  stroke: var(--linea);
+  shape-rendering: crispEdges;
+}
+.linea__eje {
+  stroke: var(--linea-fuerte);
+}
+.linea__marca {
+  fill: var(--tinta-suave);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.linea__ref {
+  stroke: var(--tinta);
+  stroke-dasharray: 5 4;
+  opacity: 0.55;
+}
+.linea__ref-texto {
+  fill: var(--tinta);
+  font-size: 11px;
+  font-weight: 600;
+}
+.linea__trazo {
+  fill: none;
+  stroke: var(--barra);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.linea__trazo--curso {
+  stroke-dasharray: 3 5;
+}
+.linea__diana {
+  fill: transparent;
+  pointer-events: all;
+}
+/* Los puntos solo salen al señalarlos; el de hoy, siempre, hueco. */
+circle {
+  fill: var(--barra-activa);
+  stroke: var(--superficie);
+  stroke-width: 2;
+  opacity: 0;
+}
+.linea__punto--activo circle,
+.linea__punto--curso circle {
+  opacity: 1;
+}
+.linea__punto--curso circle {
+  fill: var(--superficie);
+  stroke: var(--barra);
+}
+.linea__valor {
+  fill: var(--tinta);
+  font-family: var(--fuente-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+.linea__tip {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--radio);
+  background: var(--tinta);
+  color: var(--fondo);
+  font-size: var(--t-xs);
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+.linea__tip[data-lado='izquierda'] {
+  transform: translate(-12px, calc(-100% - 12px));
+}
+.linea__tip[data-lado='derecha'] {
+  transform: translate(calc(-100% + 12px), calc(-100% - 12px));
+}
+.linea__tip span {
+  display: block;
+  opacity: 0.72;
+}
+.linea__tip strong {
+  font-family: var(--fuente-mono);
+}
+.linea__tabla summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding-block: 0.25rem;
+  color: var(--tinta-suave);
+  font-size: var(--t-xs);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.linea__tabla summary::-webkit-details-marker {
+  display: none;
+}
+.linea__tabla summary svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.linea__tabla summary:hover,
+.linea__tabla[open] summary {
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.linea__tabla .tabla-scroll {
+  max-height: 14rem;
+  margin-top: var(--e-2);
+  overflow: auto;
+}

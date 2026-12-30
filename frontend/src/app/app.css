@@ -115,6 +115,12 @@
 .area-tabla {
   grid-area: tabla;
 }
+.area-indicadores {
+  grid-area: indicadores;
+}
+.area-evolucion {
+  grid-area: evolucion;
+}
 .area-comparacion {
   grid-area: comparacion;
 }
@@ -170,6 +176,8 @@
   pointer-events: auto;
 }
 .rejilla--globo .area-superficies,
+.rejilla--globo .area-indicadores,
+.rejilla--globo .area-evolucion,
 .rejilla--globo .area-replicas,
 .rejilla--globo .area-tabla,
 .rejilla--globo .area-comparacion,
@@ -184,7 +192,7 @@
   min-height: 0;
   height: 100%;
 }
-.rejilla--globo:not(.rejilla--filtros) .area-filtros {
+.rejilla:not(.rejilla--filtros) .area-filtros {
   display: none;
 }
 .rejilla--globo.rejilla--filtros .area-filtros,
@@ -240,21 +248,20 @@
   .app:not(.app--globo) .vista__controles {
     display: none;
   }
-  .rejilla:not(.rejilla--globo):not(.rejilla--filtros) .area-filtros {
-    display: none;
-  }
   .rejilla:not(.rejilla--globo) {
     grid-template-areas:
       'frase'
       'superficies'
-      'filtros'
+      'indicadores'
       'mapa'
-      'replicas'
-      'tabla'
-      'comparacion'
+      'evolucion'
       'recuentos'
-      'distribuciones';
+      'comparacion'
+      'distribuciones'
+      'replicas'
+      'tabla';
   }
+  .rejilla:not(.rejilla--globo).rejilla--mapa .area-evolucion,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-replicas,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-tabla,
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-comparacion,
@@ -262,6 +269,8 @@
   .rejilla:not(.rejilla--globo).rejilla--mapa .area-distribuciones {
     display: none;
   }
+  .rejilla:not(.rejilla--globo).rejilla--tabla .area-indicadores,
+  .rejilla:not(.rejilla--globo).rejilla--tabla .area-evolucion,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-mapa,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-replicas,
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-comparacion,
@@ -269,6 +278,7 @@
   .rejilla:not(.rejilla--globo).rejilla--tabla .area-distribuciones {
     display: none;
   }
+  .rejilla:not(.rejilla--globo).rejilla--analisis .area-indicadores,
   .rejilla:not(.rejilla--globo).rejilla--analisis .area-mapa,
   .rejilla:not(.rejilla--globo).rejilla--analisis .area-tabla {
     display: none;
@@ -283,22 +293,18 @@
     align-self: start;
   }
   .rejilla:not(.rejilla--globo) {
-    grid-template-columns: 19rem minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-areas:
-      'filtros mapa mapa'
-      'filtros replicas replicas'
-      'filtros tabla tabla'
-      'filtros comparacion comparacion'
-      'filtros recuentos recuentos'
-      'filtros distribuciones distribuciones';
-    align-items: start;
+      'indicadores indicadores indicadores indicadores indicadores indicadores'
+      'mapa mapa mapa mapa evolucion evolucion'
+      'recuentos recuentos recuentos comparacion comparacion comparacion'
+      'distribuciones distribuciones distribuciones distribuciones distribuciones distribuciones'
+      'replicas replicas replicas replicas replicas replicas'
+      'tabla tabla tabla tabla tabla tabla';
   }
-  .rejilla:not(.rejilla--globo) .area-filtros {
-    position: sticky;
-    top: calc(var(--alto-cabecera) + var(--e-2));
-  }
+  /* El mapa mide lo que la columna de al lado: la fila acaba recta. */
   .rejilla:not(.rejilla--globo) .area-mapa {
-    height: calc(100svh - var(--alto-cabecera) - 7rem);
+    height: auto;
     min-height: 24rem;
   }
   .rejilla--globo.rejilla--filtros .area-filtros {

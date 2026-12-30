@@ -1,0 +1,112 @@
+/* Una sola hoja con cuatro cifras separadas por aire y un filete, no cuatro cajas (015). */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: var(--e-3) 0;
+  border-radius: var(--radio-panel);
+  background: var(--superficie);
+  box-shadow: var(--sombra-bloque);
+}
+.kpi {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 6.4rem;
+  padding: 0 var(--e-4);
+}
+.kpi + .kpi {
+  border-left: 1px solid var(--linea);
+}
+dt {
+  color: var(--tinta-suave);
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+dd {
+  margin: 0;
+}
+.kpi__valor {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.kpi__valor small {
+  color: var(--tinta-suave);
+  font-size: 0.6em;
+  font-weight: 500;
+}
+.kpi__valor--vacio {
+  color: var(--tinta-suave);
+}
+.kpi__contexto {
+  color: var(--tinta-suave);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.kpi__contexto svg {
+  width: 0.65rem;
+  height: 0.65rem;
+  fill: currentColor;
+}
+.kpi__contexto button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.kpi__contexto button:hover {
+  color: var(--acento);
+}
+
+/* Valor (barra) frente a su referencia (raya), desde cero. */
+.objetivo {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 2rem;
+  max-width: 12rem;
+  height: 10px;
+  margin-left: var(--e-2);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--barra) 14%, transparent);
+}
+.objetivo__barra {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 2px;
+  background: var(--barra);
+}
+.objetivo__raya {
+  position: absolute;
+  inset-block: -5px;
+  width: 2px;
+  background: var(--tinta);
+}
+
+@media (max-width: 71.99rem) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--e-3);
+  }
+  .kpi {
+    min-height: 5rem;
+    padding-inline: var(--e-3);
+  }
+  .kpi + .kpi:nth-child(odd) {
+    border-left: 0;
+  }
+  .kpi__valor {
+    font-size: 1.75rem;
+  }
+}

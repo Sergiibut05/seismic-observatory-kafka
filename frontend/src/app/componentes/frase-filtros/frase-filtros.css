@@ -21,7 +21,9 @@
   color: var(--tinta);
   font-size: 0.8rem;
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 /*
@@ -56,6 +58,13 @@
   100% {
     transform: scaleY(0.85);
   }
+}
+
+.frase--sin-modo .frase__trozo {
+  box-shadow: none;
+}
+.frase--sin-modo .frase__trozo::before {
+  content: none;
 }
 
 .frase__trozo:hover {

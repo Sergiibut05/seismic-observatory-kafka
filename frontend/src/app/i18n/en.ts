@@ -245,7 +245,8 @@ export const EN: Record<Clave, string> = {
   // Historical comparison
   'comparacion.titulo': 'Historical comparison',
   'comparacion.nota_replay': 'Only available in live mode',
-  'comparacion.nota_directo': 'Only uses magnitude and country/subregion; ignores dates; counts USGS only, like the 2025 baseline',
+  'comparacion.nota_directo':
+    'Only uses magnitude and country/subregion; ignores dates; counts USGS only, like the 2025 baseline',
   'comparacion.solo_directo':
     'The historical comparison only exists in live mode. It is not computed in REPLAY: replayed figures cannot be compared with the 2025 daily average. Go back to “Live” to see it.',
   'comparacion.ultimas_24h': 'Last 24 h',
@@ -386,8 +387,6 @@ export const EN: Record<Clave, string> = {
   'recuentos.n_paises': 'countries',
   'recuentos.n_subregiones': 'subregions',
   'recuentos.mayor': 'Largest',
-  'recuentos.pico': 'Busiest hour',
-  'recuentos.media_hora': 'Average per hour',
   'recuentos.media_ref': 'average {valor}',
   'recuentos.eje_eventos': 'Events (count)',
   'recuentos.resto_nota':
@@ -395,13 +394,33 @@ export const EN: Record<Clave, string> = {
   'recuentos.hora_titulo': 'Events per hour (UTC)',
   'recuentos.hora_acotada':
     'The requested range exceeds 31 days: showing the 31 days up to {hasta}.',
-  'recuentos.hora_sin_fechas':
-    'With no dates in the filters, this chart shows the last 24 h; the other blocks use the whole available period.',
-  'recuentos.hora_sin_fechas_replay':
-    'With no dates in the filters, this chart shows the last 24 h up to the last replayed event; the other blocks use the whole available period.',
   'recuentos.sin_ventanas': 'No hourly windows for the queried period.',
   'recuentos.ventanas': '{n} 1-hour windows, {ceros} with no events.',
-  'recuentos.eje_hora': 'UTC hour (start of each 1-hour window, not local time)',
+
+  // Indicadores y evolución (015)
+  'evolucion.titulo': 'Trend',
+  'evolucion.dias_titulo': 'Events per day (UTC)',
+  'evolucion.hoy': 'today',
+  'evolucion.hoy_en_curso': '{fecha}, day in progress',
+  'evolucion.dias_nota':
+    'Average of the {n} full days. Today, shown as a hollow dot, is not over yet. Ignores the date filters.',
+  'evolucion.hora_24h': 'Last 24 h.',
+  'evolucion.hora_replay': 'Last 24 h up to the latest replayed event.',
+  'evolucion.col_dia': 'Day',
+  'evolucion.alt': '{titulo}: {n} days; the maximum is {max}, on {dia}; {ref}.',
+  'kpi.aria': 'Key figures',
+  'kpi.act': 'Earthquakes in 24 h',
+  'kpi.act_periodo': 'Earthquakes in the chosen dates',
+  'kpi.act_encima': '{pct}% above the {dias}-day average ({media})',
+  'kpi.act_debajo': '{pct}% below the {dias}-day average ({media})',
+  'kpi.act_igual': 'Same as the {dias}-day average ({media})',
+  'kpi.act_sin_media': 'USGS and EMSC, without duplicates',
+  'kpi.mayor': 'Largest in 24 h',
+  'kpi.mayor_periodo': 'Largest in the chosen dates',
+  'kpi.frente': 'USGS in 24 h, magnitude {mag}',
+  'kpi.media_2025': '2025 average: {media} per day. Today’s figure is still provisional',
+  'kpi.sin_2025': 'No 2025 history to compare with',
+  'kpi.replica_tras': 'After the earthquake in {lugar}',
 
   // Distributions
   'distribuciones.titulo': 'Distributions',

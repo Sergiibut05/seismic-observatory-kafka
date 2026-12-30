@@ -267,18 +267,12 @@
   align-items: center;
   gap: 0.4rem;
   width: fit-content;
-  padding: 0.25rem 0.7rem 0.25rem 0.55rem;
-  border: 1px solid var(--linea);
-  border-radius: 999px;
+  padding-block: 0.25rem;
   color: var(--tinta-suave);
   font-size: var(--t-xs);
   font-weight: 500;
   cursor: pointer;
   list-style: none;
-  transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s;
 }
 .grafico__tabla summary::-webkit-details-marker {
   display: none;
@@ -292,12 +286,9 @@
 }
 .grafico__tabla summary:hover,
 .grafico__tabla[open] summary {
-  border-color: var(--linea-fuerte);
   color: var(--tinta);
-}
-.grafico__tabla[open] summary {
-  margin-bottom: var(--e-2);
-  background: var(--segmento-pista);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .grafico__tabla .tabla-scroll {
   max-height: 18rem;

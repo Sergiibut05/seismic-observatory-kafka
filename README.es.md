@@ -223,12 +223,14 @@ docker compose up -d    # vuelve a arrancar con los mismos datos
 | Estado del sistema | Último acceso correcto a la API, última ingesta del USGS, periodo consultado y eventos reales. Si la API cae, lo avisa y conserva los últimos datos marcados como desactualizados |
 | Tema | Papel (por defecto) o noche. Al pasar a noche, una gota de tinta se derrama desde el botón de la cabecera hasta cubrir la ventana; al volver a papel, se recoge hacia él |
 | Origen de los datos | «En directo» o «REPRODUCCIÓN», y el interruptor de casos de prueba sintéticos (apagado por defecto) |
-| Filtros | Fechas en UTC, magnitud mínima y máxima, país y subregión. Afectan a todos los bloques salvo la comparación histórica, que solo usa magnitud y país o subregión |
+| Indicadores | Cuatro cifras con su referencia al lado: terremotos en 24 h frente a la media de 14 días, el mayor, los de magnitud ≥ 4 frente a la media de 2025 y la probabilidad de réplica del último terremoto fuerte |
+| Filtros | En una fila sobre las cifras; cada uno abre el formulario. Fechas en UTC, magnitud mínima y máxima, país y subregión. Afectan a todos los bloques salvo la comparación histórica, que solo usa magnitud y país o subregión |
 | Mapa | Sin fechas en los filtros, **solo las últimas 24 h** (con fechas, el rango elegido). **Plano** (Leaflet): círculo por evento, tamaño = magnitud, color = profundidad. **Globo 3D** (globe.gl), a pantalla completa: columna por evento cuya altura sigue la magnitud y pulsos rojos en los 60 más recientes, con cinta de 24 h. Los dos dibujan el mismo mundo (Natural Earth, sin teselas externas) y al cambiar de uno a otro se conserva la región que se miraba |
+| Evolución | Eventos por día en los últimos 14 días, con su media y hoy marcado como día sin terminar, y eventos por hora UTC |
 | Eventos | Tabla paginada; «Ver en el mapa» centra el evento en el plano o en el globo |
 | Réplicas | Para los últimos sismos de M ≥ 5,0, la probabilidad de otro de M ≥ 4,5 cerca en 24 h, qué la sube o la baja, y el balance entre lo estimado y lo ocurrido. Lleva su aviso: experimental, no es una alerta |
 | Comparación histórica | Eventos de las últimas 24 h frente a la media diaria de 2025 (magnitud ≥ 4): dos barras sobre la misma escala y su cociente, dicho también en palabras («52 % por debajo de la media diaria») |
-| Recuentos | Por país o subregión (lista ordenada con la parte del total de cada uno) y por hora UTC (con la hora punta y la media por hora) |
+| Recuentos | Por país o subregión (lista ordenada con la parte del total de cada uno): las 10 primeras categorías y el resto agrupado; la tabla las trae todas |
 | Distribuciones | Por magnitud y por profundidad, con el intervalo más frecuente; la de profundidad lleva bajo el eje los colores del mapa. Cada gráfica tiene tooltip y su tabla equivalente |
 
 <p align="center">

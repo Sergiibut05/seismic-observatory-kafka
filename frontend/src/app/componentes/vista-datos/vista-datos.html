@@ -30,6 +30,11 @@
       </div>
     </fieldset>
 
+    <div class="vista__filtros">
+      <span class="vista__rotulo" aria-hidden="true">{{ i18n.tr('filtros.titulo') }}</span>
+      <app-frase-filtros sinModo />
+    </div>
+
     <div class="vista__sinteticos">
       <input
         id="vista-sinteticos"
@@ -65,7 +70,9 @@
     <div class="franja franja--sinteticos" role="status">
       <div class="franja__interior">
         <span class="franja__texto">
-          <strong><span aria-hidden="true">⚠ </span>{{ i18n.tr('vista.franja_sinteticos_a') }}</strong>
+          <strong
+            ><span aria-hidden="true">⚠ </span>{{ i18n.tr('vista.franja_sinteticos_a') }}</strong
+          >
           {{ i18n.tr('vista.franja_sinteticos_b') }}
         </span>
       </div>

@@ -4,7 +4,7 @@
     <span class="bloque__nota">{{ i18n.tr('bloque.estado_actual') }}</span>
   </div>
 
-  <div class="bloque__cuerpo partes">
+  <div class="bloque__cuerpo">
     <section class="parte" aria-labelledby="titulo-recuentos-grupo">
       <div class="parte__cab">
         <h3 id="titulo-recuentos-grupo">{{ rotuloGrupo() }}</h3>
@@ -64,68 +64,6 @@
               {{ i18n.tr('recuentos.resto_nota', { n: maxBarras }) }}
             </p>
           }
-        }
-      }
-    </section>
-
-    <section class="parte" aria-labelledby="titulo-recuentos-hora">
-      <div class="parte__cab">
-        <h3 id="titulo-recuentos-hora">{{ i18n.tr('recuentos.hora_titulo') }}</h3>
-      </div>
-
-      <app-aviso-bloque [bloque]="bloqueHora()" />
-      @if (horaAcotada(); as a) {
-        <p class="aviso aviso--atencion">
-          {{ i18n.tr('recuentos.hora_acotada', { hasta: i18n.instante(a.hasta) }) }}
-        </p>
-      }
-      @if (bloqueHora().datos; as d) {
-        @if (ventanas().length === 0) {
-          <p class="bloque__vacio">{{ i18n.tr('recuentos.sin_ventanas') }}</p>
-        } @else {
-          <dl class="datos-clave">
-            <div>
-              <dt>{{ i18n.tr('recuentos.total') }}</dt>
-              <dd>
-                <strong>{{ i18n.entero(d.total) }}</strong> {{ i18n.tr('recuentos.eventos') }}
-              </dd>
-            </div>
-            @if (pico(); as p) {
-              <div>
-                <dt>{{ i18n.tr('recuentos.pico') }}</dt>
-                <dd>
-                  <strong>{{ p.hora }}</strong> UTC · {{ p.valor }}
-                </dd>
-              </div>
-            }
-            <div>
-              <dt>{{ i18n.tr('recuentos.media_hora') }}</dt>
-              <dd>
-                <strong>{{ mediaHoraTexto() }}</strong>
-              </dd>
-            </div>
-          </dl>
-          <app-grafico-barras
-            [titulo]="i18n.tr('recuentos.hora_titulo')"
-            [datos]="ventanas()"
-            orientacion="vertical"
-            [alto]="208"
-            [referencia]="referenciaHora()"
-            [unidad]="i18n.tr('grafico.eventos')"
-            [ejeTitulo]="i18n.tr('recuentos.eje_hora')"
-          />
-          <p class="parte__nota">
-            {{ i18n.tr('recuentos.ventanas', { n: ventanas().length, ceros: ceros() }) }}
-            @if (horaSinFechas()) {
-              {{
-                i18n.tr(
-                  enReproduccion()
-                    ? 'recuentos.hora_sin_fechas_replay'
-                    : 'recuentos.hora_sin_fechas'
-                )
-              }}
-            }
-          </p>
         }
       }
     </section>

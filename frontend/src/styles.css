@@ -25,7 +25,6 @@
   --tinta-suave: #5c574e;
   --linea: #d9d2c3;
   --linea-fuerte: #8a8377;
-  --cuadricula: rgb(26 26 26 / 0.035);
 
   --acento: #c8102e;
   --acento-hover: #a00d24;
@@ -86,7 +85,6 @@
   --tinta-suave: #9aa8b8;
   --linea: #243140;
   --linea-fuerte: #6d7e90;
-  --cuadricula: rgb(232 238 243 / 0.025);
 
   --acento: #ff6b5e;
   --acento-hover: #ff8f85;
@@ -184,14 +182,9 @@ html {
   text-size-adjust: 100%;
 }
 
-/* Papel milimetrado: una cuadrícula de 24 px apenas visible. */
 body {
   margin: 0;
   background-color: var(--fondo);
-  background-image:
-    linear-gradient(var(--cuadricula) 1px, transparent 1px),
-    linear-gradient(90deg, var(--cuadricula) 1px, transparent 1px);
-  background-size: 24px 24px;
   color: var(--tinta);
   font-family: var(--fuente);
   font-size: var(--t-base);
@@ -226,13 +219,23 @@ app-filtros,
 app-mapa,
 app-replicas,
 app-tabla,
+app-indicadores,
+app-evolucion,
 app-recuentos,
 app-distribuciones,
 app-comparacion,
 app-grafico-barras,
+app-grafico-linea,
 app-nota-aviso {
   display: block;
   min-width: 0;
+}
+
+/* Los bloques que comparten fila acaban a la misma altura. */
+app-evolucion > .bloque,
+app-recuentos > .bloque,
+app-comparacion > .bloque {
+  height: 100%;
 }
 
 /* Foco visible en todo el panel */
@@ -273,10 +276,10 @@ app-nota-aviso {
   border: 0;
 }
 
+/* 015: sin marco ni filete de cabecera; las separa el papel que queda entre ellas. */
 /* ── Hojas del panel ──────────────────────────────────────────────── */
 .bloque {
   background: var(--superficie);
-  border: 1px solid var(--linea);
   border-radius: var(--radio-panel);
   box-shadow: var(--sombra-bloque);
   min-width: 0;
@@ -287,13 +290,12 @@ app-nota-aviso {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--e-1) var(--e-4);
-  padding: var(--e-3) var(--e-4);
-  border-bottom: 1px solid var(--linea);
+  padding: var(--e-3) var(--e-4) 0;
 }
 /* Título de bloque en la serif de la marca: editorial, sin mayúsculas forzadas. */
 .bloque__titulo {
   font-family: var(--fuente-serif);
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 600;
   letter-spacing: -0.005em;
 }
@@ -331,7 +333,8 @@ app-nota-aviso {
   gap: var(--e-2) var(--e-4);
   min-height: 2rem;
 }
-.parte__cab h3 {
+.parte__cab h3,
+.parte > h3 {
   font-family: var(--fuente-serif);
   font-size: var(--t-base);
   font-weight: 600;
