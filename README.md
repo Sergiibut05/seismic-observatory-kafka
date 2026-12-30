@@ -7,7 +7,7 @@ event and shows them on a live map. For each M ≥ 5.0 earthquake, a small model
 one nearby within 24 hours, stores it before the outcome is known, and checks it afterwards.
 
 <p align="center">
-  <img src="docs/img/panel-en.png" alt="Dashboard: system status in the header, filters on the left and a flat map with one circle per earthquake, coloured by depth" width="900">
+  <img src="docs/img/panel-en.png" alt="Dashboard: four key figures on top, a flat map with one circle per earthquake coloured by depth, and events per day and per hour beside it" width="900">
 </p>
 
 **[Open the live dashboard](https://seismic-observatory-kafka.netlify.app/)** (in Spanish and English) ·

@@ -14,7 +14,7 @@ cerca en las 24 h siguientes, y comprueba después si acertó. Es experimental y
 [El modelo de réplicas](#el-modelo-de-réplicas).
 
 <p align="center">
-  <img src="docs/img/panel.jpg" alt="Panel en tema papel: cabecera con el estado del sistema, filtros a la izquierda y el mapa plano con un círculo por terremoto, coloreado por profundidad" width="900">
+  <img src="docs/img/panel.png" alt="Panel en tema papel: cuatro cifras clave arriba, el mapa plano con un círculo por terremoto coloreado por profundidad y, al lado, los eventos por día y por hora" width="900">
 </p>
 
 > Proyecto de Sistemas de Big Data (sesiones 1–8, RA1). La memoria técnica, con el análisis y las pruebas de aceptación,
@@ -234,7 +234,7 @@ docker compose up -d    # vuelve a arrancar con los mismos datos
 | Distribuciones | Por magnitud y por profundidad, con el intervalo más frecuente; la de profundidad lleva bajo el eje los colores del mapa. Cada gráfica tiene tooltip y su tabla equivalente |
 
 <p align="center">
-  <img src="docs/img/panel-graficas.jpg" alt="Recuentos en tema papel: lista de eventos por país con su porcentaje y barras por hora UTC con la línea de la media y un tooltip" width="49%">
+  <img src="docs/img/panel-graficas.png" alt="Gráficas en tema papel: eventos por país con su porcentaje, comparación con la media de 2025 y distribuciones" width="49%">
   <img src="docs/img/panel-globo.jpg" alt="Globo 3D en tema noche: columnas por terremoto, pulsos en los recientes, gráfica de la escena y cinta de 24 h" width="49%">
 </p>
 
