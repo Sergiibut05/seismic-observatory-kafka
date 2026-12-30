@@ -333,8 +333,13 @@
   font-family: var(--fuente-mono);
   white-space: nowrap;
 }
-/* En pantallas muy estrechas la fecha y la hora pueden partirse en dos líneas. */
+/* Móvil: letra algo menor para que la fecha quepa en una línea; solo se parte en los más estrechos. */
 @media (max-width: 24rem) {
+  .mapa-bloque .ficha__datos {
+    font-size: var(--t-xs);
+  }
+}
+@media (max-width: 21rem) {
   .mapa-bloque .ficha__datos dd {
     white-space: normal;
   }

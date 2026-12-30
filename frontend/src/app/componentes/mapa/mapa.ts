@@ -41,6 +41,11 @@ const atribucion = (texto: string) =>
 const URL_FRONTERAS = 'datos/paises.geojson';
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 8;
+/** Tope de arrastre. Se levanta con una ficha abierta: en un mapa bajo no dejaba sitio para verla entera. */
+const LIMITES_MAPA: L.LatLngBoundsLiteral = [
+  [-88, -220],
+  [88, 220],
+];
 
 /**
  * jsdom no tiene canvas ni layout: allí Leaflet no se inicia (el dibujo se comprueba en
@@ -216,10 +221,7 @@ export class Mapa {
         minZoom: ZOOM_MIN,
         maxZoom: ZOOM_MAX,
         zoomSnap: 0.5,
-        maxBounds: [
-          [-88, -220],
-          [88, 220],
-        ],
+        maxBounds: LIMITES_MAPA,
         maxBoundsViscosity: 0.8,
         center: [this.ui.vistaMundo.lat, this.ui.vistaMundo.lng],
         zoom: this.ui.vistaMundo.zoom ?? zoomParaAncho(el.clientWidth),
@@ -249,7 +251,7 @@ export class Mapa {
         minWidth: 240,
         maxWidth: 340,
         className: 'ficha-popup',
-        autoPanPadding: [24, 24],
+        autoPanPadding: [8, 8],
       });
 
       mapa.on('popupopen', (e: L.PopupEvent) => {
@@ -258,6 +260,7 @@ export class Mapa {
       });
       mapa.on('popupclose', () => {
         this.fichaVisible.set(false);
+        mapa.setMaxBounds(LIMITES_MAPA);
         if (this.cerrandoPorCodigo) return;
         this.fichaAbierta = null;
         this.store.eventoSeleccionado.set(null);
@@ -398,7 +401,12 @@ export class Mapa {
     if (this.temporizadorTamano !== null) return;
     this.temporizadorTamano = setTimeout(() => {
       this.temporizadorTamano = null;
-      this.mapa?.invalidateSize({ pan: false });
+      const mapa = this.mapa;
+      if (!mapa) return;
+      const estabaOculto = mapa.getSize().x === 0;
+      mapa.invalidateSize({ pan: false });
+      // Ficha elegida desde la tabla con el mapa oculto (móvil): se midió sin tamaño y salía cortada.
+      if (estabaOculto && mapa.getSize().x > 0 && this.fichaAbierta !== null) this.popup?.update();
     }, 50);
   }
 
@@ -487,6 +495,9 @@ export class Mapa {
     const version = `${id}|${d.version}`;
     if (this.fichaAbierta === version) return;
     const posicion = d.marcador.getLatLng();
+    mapa.setMaxBounds(undefined);
+    // Primero se centra y luego se abre: al revés, centrar deshacía el hueco que Leaflet hace para la ficha.
+    if (!mapa.getBounds().contains(posicion)) mapa.panTo(posicion, { animate: false });
     this.cerrandoPorCodigo = true;
     try {
       this.popup
@@ -497,7 +508,6 @@ export class Mapa {
       this.cerrandoPorCodigo = false;
     }
     this.fichaAbierta = version;
-    if (!mapa.getBounds().contains(posicion)) mapa.panTo(posicion);
     this.eventoAnunciado.set(id);
   }
 
