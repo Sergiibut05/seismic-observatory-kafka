@@ -235,7 +235,7 @@ docker compose up -d    # vuelve a arrancar con los mismos datos
 
 <p align="center">
   <img src="docs/img/panel-graficas.png" alt="Gráficas en tema papel: eventos por país con su porcentaje, comparación con la media de 2025 y distribuciones" width="49%">
-  <img src="docs/img/panel-globo.jpg" alt="Globo 3D en tema noche: columnas por terremoto, pulsos en los recientes, gráfica de la escena y cinta de 24 h" width="49%">
+  <img src="docs/img/panel-globo.png" alt="Globo 3D en tema noche con Japón elegido: el país marcado, centrado y con su nombre, y un panel con sus cifras y su gráfica por horas" width="49%">
 </p>
 
 El panel se refresca solo cada 60 s y se pausa cuando la pestaña está oculta. Los recuentos, las distribuciones y la
